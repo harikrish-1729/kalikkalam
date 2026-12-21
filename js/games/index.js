@@ -1,6 +1,8 @@
 // Every game is a plain object with the same shape:
 //   id, name, icon, type, blurb, rules[], kerala?, ml? (Malayalam name), live?
-//   init(rng, first)       -> a fresh game state; `first` is the seat (0 or 1) who starts
+//   init(rng, first, opts?, prev?) -> a fresh game state; `first` is the seat (0 or 1) who starts,
+//                            opts the room's settings, prev the state at the end of the last game
+//   options?[], prepare?(opts), soloOver?(state), roundWord? -> games with a setup screen (see movies/)
 //   apply(state, move, by) -> the new state, or null if the move isn't allowed
 //   status(state)          -> { over, winner: 0 | 1 | null, turn: 0 | 1 | null }
 //   render(el, state, ctx) -> draws the board into `el`; ctx.send(move) plays a move
@@ -15,7 +17,8 @@ import dots from './dots.js';
 import pallanguzhi from './pallanguzhi.js';
 import aadupuli from './aadupuli.js';
 import vadamvali from './vadamvali.js';
+import movies from './movies/index.js';
 
-export const GAMES = [memory, word, tictactoe, ultimate, connect4, checkers, dots, pallanguzhi, aadupuli, vadamvali];
+export const GAMES = [movies, memory, word, tictactoe, ultimate, connect4, checkers, dots, pallanguzhi, aadupuli, vadamvali];
 
 export const byId = (id) => GAMES.find((g) => g.id === id) || null;

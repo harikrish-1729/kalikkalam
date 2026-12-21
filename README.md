@@ -1,6 +1,6 @@
 # Kalikkalam · കളിക്കളം
 
-Two-player games you play online with a friend. One player starts a game and shares a 5-character room code (or link). The other joins, and you each play on your own phone or computer.
+Games you play online with a friend. One player starts a game and shares a 5-character room code (or link). The other joins, and you each play on your own phone or computer. Guess the Movie can also be played alone.
 
 It's a static website (plain HTML, CSS and JavaScript, no build step), so it can be hosted free on GitHub Pages. Moves are shared live through a free Firebase Realtime Database.
 
@@ -8,6 +8,7 @@ It's a static website (plain HTML, CSS and JavaScript, no build step), so it can
 
 | Game | Type |
 | --- | --- |
+| Guess the Movie: five clues per film, hardest first. Malayalam films from 2001 on, getting harder as you go | Quiz, 1 or 2 players |
 | Memory Match: flip cards to find pairs (with Malayalam names on the cards) | Turn-based |
 | Word Guess: one sets a secret word, the other guesses before the lamp goes out | Turn-based |
 | Tic-Tac-Toe | Turn-based |
@@ -60,6 +61,7 @@ GitHub Pages is free for public repositories. A private repository needs a paid 
 - Each move is added to the room's move list. Both browsers replay the same moves through the same rules (`js/games/*.js`), so both players always see the same board. Card shuffles use a shared random seed.
 - Vadamvali, the real-time game, also shares each player's tap count live. The first player's browser decides the winner and records it, so both screens agree.
 - If you close the tab and open the room link again on the same device, you get your seat back.
+- Games with options (Guess the Movie) show a setup screen first. The choices are saved as the room's first move. A single-player game stays in your browser and never touches the database.
 
 ## Project layout
 
@@ -70,6 +72,7 @@ js/app.js                home page, rooms, invites, scores
 js/firebase-config.js    your Firebase settings (empty = test mode)
 js/net/                  firebase.js (online) and local.js (test mode)
 js/games/                one file per game, listed in js/games/index.js
+js/games/movies/         Guess the Movie: the game (index.js) and the Malayalam films (ml.js)
 database.rules.json      Firebase security rules
 ```
 
@@ -83,3 +86,21 @@ Create `js/games/<name>.js` exporting an object with `id`, `name`, `icon`, `type
 - `render(el, state, ctx)` draws the board. Call `ctx.send(move)` to play a move.
 
 Then add it to the list in `js/games/index.js`.
+
+## Adding films to Guess the Movie
+
+Films live in `js/games/movies/ml.js`. Each one has an id, title, year, a difficulty (`1` easy, `2` medium, `3` hard), five clues from hardest to easiest, and optional other spellings:
+
+```js
+M('drishyam', 'Drishyam', 2013, 1, [
+  ['year', 'A family thriller released in December 2013.'],
+  ['hit', 'A record-breaking blockbuster, later remade in ...'],
+  ['story', '...'],
+  ['climax', '...'],
+  ['cast', 'Mohanlal plays Georgekutty, directed by Jeethu Joseph.'],
+], ['Dhrishyam']),
+```
+
+Clue kinds are `year`, `hit`, `music`, `story`, `climax`, `cast`, `trivia`, `award` and `controversy`. Only add films people know for something: a star, a famous song, a twist, a record. Keep the title's words out of the first four clues.
+
+To add another language, create a file like `ta.js` in the same shape, add it to `LANGS` in `js/games/movies/index.js`, and remove `disabled: true` from that language in the game's `options`.

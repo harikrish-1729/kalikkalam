@@ -6,11 +6,13 @@ import { h, toast } from './ui.js';
 const app = document.getElementById('app');
 const params = new URLSearchParams(location.search);
 const forceLocal = params.get('local') === '1';
+// Single-player rooms live only in this browser, so they never need the internet.
+const soloRoom = params.get('solo') === '1';
 const mount = (...nodes) => app.replaceChildren(...nodes.filter(Boolean));
 
 let net;
 try {
-  net = await getNet(forceLocal);
+  net = await getNet(forceLocal || soloRoom);
 } catch (e) {
   console.error(e);
   mount(h('div', { class: 'panel problem' },
@@ -32,13 +34,27 @@ const newId = () => Math.random().toString(36).slice(2, 10) + Date.now().toStrin
 const CODE_CHARS = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789'; // no I, L, O, 0, 1
 const genCode = () => Array.from({ length: 5 }, () => CODE_CHARS[Math.floor(Math.random() * CODE_CHARS.length)]).join('');
 
-function pageUrl(code) {
+function pageUrl(code, solo = false) {
   const u = new URL(location.href);
   u.search = '';
   u.hash = '';
   if (code) u.searchParams.set('room', code);
+  if (solo) u.searchParams.set('solo', '1');
   if (forceLocal) u.searchParams.set('local', '1');
   return u.toString();
+}
+
+const movesOf = (room) => {
+  const all = (room && room.moves) || {};
+  return Object.keys(all).sort().map((k) => all[k]);
+};
+
+/** A game's settings: its defaults, overridden by the room's first "setup" move. */
+function roomOpts(game, moves) {
+  const opts = {};
+  for (const o of game.options || []) opts[o.key] = o.default;
+  const setup = moves.find((m) => m && m.t === 'setup' && m.by === 0);
+  return { ...opts, ...((setup && setup.opts) || {}) };
 }
 
 function seatOf(room, id) {
@@ -49,7 +65,7 @@ function seatOf(room, id) {
 }
 
 function modeBanner() {
-  if (net.mode !== 'local') return null;
+  if (net.mode !== 'local' || soloRoom) return null;
   return h('div', { class: 'banner' },
     h('b', {}, 'Test mode. '),
     'Online play isn’t switched on yet, so rooms only work inside this browser. Open a room link in a second tab to play both sides. ',
@@ -69,20 +85,20 @@ function problem(title, text) {
  * moves through the same rules, so they always see the same board.
  */
 function replay(game, room) {
-  const all = room.moves || {};
-  const moves = Object.keys(all).sort().map((k) => all[k]);
+  const moves = movesOf(room);
+  const opts = roomOpts(game, moves);
   let round = 0;
   let applied = 0;
   let draws = 0;
   const wins = [0, 0];
-  let st = game.init(rngFor(room.seed, 0), 0);
+  let st = game.init(rngFor(room.seed, 0), 0, opts);
   for (const m of moves) {
-    if (!m || typeof m !== 'object') continue;
+    if (!m || typeof m !== 'object' || m.t === 'setup') continue;
     if (m.t === 'new') {
       if (game.status(st).over) {
         round++;
         applied++;
-        st = game.init(rngFor(room.seed, round), round % 2);
+        st = game.init(rngFor(room.seed, round), round % 2, opts, st);
       }
       continue;
     }
@@ -103,7 +119,7 @@ function replay(game, room) {
       else draws++;
     }
   }
-  return { st, round, applied, wins, draws };
+  return { st, round, applied, wins, draws, opts };
 }
 
 // ---------- home page ----------
@@ -130,7 +146,7 @@ function home() {
   };
   const card = (g) => h('button', {
     class: 'gcard' + (g.kerala ? ' kerala' : ''),
-    onclick: (e) => create(g, e.currentTarget),
+    onclick: (e) => (g.options ? setup(g) : create(g, e.currentTarget)),
   },
   h('span', { class: 'gicon', 'aria-hidden': 'true' }, g.icon),
   h('span', { class: 'gname' }, g.name, g.ml ? h('span', { class: 'ml', lang: 'ml' }, g.ml) : null),
@@ -154,19 +170,60 @@ function home() {
   );
 }
 
-async function create(game, btn) {
+// Settings screen for games that have options (players, language, rounds…).
+function setup(game) {
+  document.title = `${game.name} · Kalikkalam`;
+  const nameIn = h('input', { id: 'setupname', maxlength: 20, placeholder: 'e.g. Anu', value: getName(), autocomplete: 'nickname' });
+  const groups = game.options.map((o) => h('fieldset', { class: 'opt' },
+    h('legend', {}, o.label),
+    h('div', { class: 'opt-choices' }, o.choices.map((c, i) => h('label', { class: 'opt-choice' + (c.disabled ? ' off' : '') },
+      h('input', { type: 'radio', name: o.key, value: String(i), checked: c.v === o.default, disabled: !!c.disabled }),
+      h('span', {}, c.label, c.note ? h('small', {}, c.note) : null)))),
+    o.help ? h('p', { class: 'hint' }, o.help) : null));
+  const start = h('button', { class: 'btn primary big' }, 'Start game');
+  mount(
+    h('section', { class: 'room' },
+      h('div', { class: 'room-top' },
+        h('a', { class: 'back', href: pageUrl() }, '← All games'),
+        h('h1', {}, h('span', { class: 'ico', 'aria-hidden': 'true' }, game.icon), ' ', game.name)),
+      h('form', {
+        class: 'panel setup',
+        onsubmit: (e) => {
+          e.preventDefault();
+          setName(nameIn.value);
+          const opts = {};
+          for (const o of game.options) {
+            const picked = e.currentTarget.querySelector(`input[name="${o.key}"]:checked`);
+            opts[o.key] = picked ? o.choices[Number(picked.value)].v : o.default;
+          }
+          create(game, start, game.prepare ? game.prepare(opts) : opts);
+        },
+      },
+      h('div', { class: 'field' }, h('label', { for: 'setupname' }, 'Your name'), nameIn),
+      groups,
+      start),
+      h('details', { class: 'rules panel' },
+        h('summary', {}, 'How to play'),
+        h('ul', {}, game.rules.map((r) => h('li', {}, r))))),
+  );
+}
+
+async function create(game, btn, opts = null) {
   btn.disabled = true;
   btn.classList.add('busy');
   const id = newId();
   const seed = Math.floor(Math.random() * 2 ** 31);
+  const solo = !!opts && opts.mode === 'solo';
   try {
+    const target = solo ? (await import('./net/local.js')).create() : net;
     for (let i = 0; i < 8; i++) {
       const code = genCode();
-      const ok = await net.createRoom(code, game.id, { seed, p0: { id, name: getName() || 'Player 1', online: true } });
+      const ok = await target.createRoom(code, game.id, { seed, p0: { id, name: getName() || 'Player 1', online: true } });
       if (ok) {
+        if (opts) await target.push(code, { t: 'setup', by: 0, opts });
         sessionStorage.setItem('kk:id:' + code, id);
         localStorage.setItem('kk:id:' + code, id);
-        location.href = pageUrl(code);
+        location.href = pageUrl(code, solo);
         return;
       }
     }
@@ -214,7 +271,8 @@ async function openRoom(code) {
     net.presence(code, 'p' + seat);
   }
 
-  const link = pageUrl(code);
+  const link = pageUrl(code, soloRoom);
+  const isSolo = roomOpts(game, movesOf(room)).mode === 'solo';
   const copyLink = () => {
     if (!navigator.clipboard) return window.prompt('Copy this link:', link);
     navigator.clipboard.writeText(link).then(
@@ -237,7 +295,7 @@ async function openRoom(code) {
         h('a', { class: 'back', href: pageUrl() }, '← All games'),
         h('h1', {}, h('span', { class: 'ico', 'aria-hidden': 'true' }, game.icon), ' ', game.name,
           game.ml ? h('span', { class: 'ml', lang: 'ml' }, game.ml) : null),
-        h('button', { class: 'codepill', title: 'Copy the invite link', onclick: copyLink },
+        isSolo ? null : h('button', { class: 'codepill', title: 'Copy the invite link', onclick: copyLink },
           h('small', {}, 'Room'), h('b', {}, code), h('span', { 'aria-hidden': 'true' }, '⧉'))),
       els.invite, els.players, els.status, els.board, els.actions,
       h('details', { class: 'rules panel' },
@@ -277,9 +335,10 @@ async function openRoom(code) {
     update(current);
   }
 
-  function renderInvite(players, names) {
+  function renderInvite(players, names, solo) {
     let mode = 'none';
-    if (seat === 0 && !players.p1) mode = 'share';
+    if (solo) mode = 'none';
+    else if (seat === 0 && !players.p1) mode = 'share';
     else if (seat == null && !players.p1) mode = 'join';
     else if (seat == null) mode = 'watch';
     if (mode === inviteMode) return;
@@ -327,12 +386,13 @@ async function openRoom(code) {
     current = r;
     const players = r.players || {};
     const names = [players.p0?.name || 'Player 1', players.p1?.name || 'Player 2'];
-    const ready = !!(players.p0 && players.p1);
     const v = replay(game, r);
+    const solo = v.opts.mode === 'solo';
+    const ready = solo ? !!players.p0 : !!(players.p0 && players.p1);
     const st = game.status(v.st);
     const canMove = ready && seat != null && !st.over && st.turn === seat;
     const ctx = {
-      seat, names, ready, canMove, send,
+      seat, names, ready, canMove, send, solo, opts: v.opts,
       round: v.round,
       applied: v.applied,
       now: () => net.now(),
@@ -343,7 +403,7 @@ async function openRoom(code) {
       },
     };
 
-    renderInvite(players, names);
+    renderInvite(players, names, solo);
 
     // Player chips
     const roles = (game.roles && game.roles(v.st)) || [];
@@ -358,18 +418,21 @@ async function openRoom(code) {
           h('span', { class: 'who' }, pl ? names[i] : 'Waiting…'),
           seat === i ? h('span', { class: 'tagx' }, 'you') : null,
           off ? h('span', { class: 'tagx' }, 'offline') : null,
-          h('span', { class: 'wins', title: 'Games won in this room' }, '🏆 ', String(v.wins[i]))),
+          solo ? null : h('span', { class: 'wins', title: 'Games won in this room' }, '🏆 ', String(v.wins[i]))),
         roles[i] || scores[i] != null
           ? h('div', { class: 'chip-meta' }, roles[i] ? h('span', { class: 'role' }, roles[i]) : null,
             scores[i] != null ? h('span', { class: 'sc' }, scores[i]) : null)
           : null);
     };
-    els.players.replaceChildren(chip(0), h('span', { class: 'vs' }, 'vs'), chip(1));
+    els.players.className = 'players' + (solo ? ' solo' : '');
+    if (solo) els.players.replaceChildren(chip(0));
+    else els.players.replaceChildren(chip(0), h('span', { class: 'vs' }, 'vs'), chip(1));
 
     // Status line
     let text;
     const note = game.note ? game.note(v.st, ctx) : null;
     if (!ready) text = seat === 0 ? 'Waiting for your friend to join…' : 'Waiting for a second player…';
+    else if (st.over && solo) text = game.soloOver ? game.soloOver(v.st) : 'Well played!';
     else if (st.over) {
       if (st.winner === 0 || st.winner === 1) text = seat === st.winner ? 'You win! 🎉' : `${names[st.winner]} wins!`;
       else text = 'It’s a draw!';
@@ -377,7 +440,7 @@ async function openRoom(code) {
     } else if (note) text = note;
     else if (st.turn == null) text = '';
     else text = st.turn === seat ? 'Your turn' : `${names[st.turn]}’s turn`;
-    if (ready && !st.over && seat != null) {
+    if (ready && !solo && !st.over && seat != null) {
       const opp = players['p' + (1 - seat)];
       if (net.mode !== 'local' && opp && opp.online === false) text += ` · ${names[1 - seat]} is offline`;
     }
@@ -387,11 +450,12 @@ async function openRoom(code) {
     // Actions
     els.actions.replaceChildren(...[
       st.over && seat != null ? h('button', { class: 'btn primary', onclick: () => send({ t: 'new' }) }, game.againLabel || 'Play again') : null,
-      h('span', { class: 'round' }, `Round ${v.round + 1}`, v.draws ? ` · ${v.draws} draw${v.draws > 1 ? 's' : ''}` : ''),
+      h('span', { class: 'round' }, `${game.roundWord || 'Round'} ${v.round + 1}`,
+        v.draws && !solo ? ` · ${v.draws} draw${v.draws > 1 ? 's' : ''}` : ''),
     ].filter(Boolean));
 
     // Board: only redraw when something in the game changed (live games redraw every update).
-    const key = JSON.stringify([v.round, v.applied, seat, ready, names]);
+    const key = JSON.stringify([v.round, v.applied, seat, ready, names, v.opts]);
     if (game.live || key !== lastKey) {
       lastKey = key;
       game.render(els.board, v.st, ctx);
