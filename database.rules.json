@@ -1,0 +1,39 @@
+{
+  "rules": {
+    "rooms": {
+      "$code": {
+        ".read": "$code.matches(/^[A-HJKMNP-Z2-9]{5}$/)",
+        "game": {
+          ".write": "!data.exists() && $code.matches(/^[A-HJKMNP-Z2-9]{5}$/)",
+          ".validate": "newData.isString() && newData.val().length < 20"
+        },
+        "seed": {
+          ".write": "!data.exists() && data.parent().child('game').exists()",
+          ".validate": "newData.isNumber()"
+        },
+        "created": {
+          ".write": "!data.exists() && data.parent().child('game').exists()"
+        },
+        "players": {
+          "$p": {
+            ".write": "($p === 'p0' || $p === 'p1') && data.parent().parent().child('game').exists()"
+          }
+        },
+        "moves": {
+          "$m": {
+            ".write": "!data.exists() && data.parent().parent().child('game').exists()",
+            ".validate": "newData.hasChildren(['t', 'by'])"
+          }
+        },
+        "live": {
+          "$round": {
+            "$p": {
+              ".write": "data.parent().parent().parent().child('game').exists()",
+              ".validate": "newData.isNumber()"
+            }
+          }
+        }
+      }
+    }
+  }
+}

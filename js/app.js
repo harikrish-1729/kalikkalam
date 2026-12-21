@@ -1,0 +1,407 @@
+import { GAMES, byId } from './games/index.js';
+import { getNet } from './net/index.js';
+import { rngFor } from './rng.js';
+import { h, toast } from './ui.js';
+
+const app = document.getElementById('app');
+const params = new URLSearchParams(location.search);
+const forceLocal = params.get('local') === '1';
+const mount = (...nodes) => app.replaceChildren(...nodes.filter(Boolean));
+
+let net;
+try {
+  net = await getNet(forceLocal);
+} catch (e) {
+  console.error(e);
+  mount(h('div', { class: 'panel problem' },
+    h('h2', {}, 'Couldn’t reach the game server'),
+    h('p', {}, 'Check your internet connection and reload the page.')));
+  throw e;
+}
+
+// ---------- small helpers ----------
+const NAME_KEY = 'kk:name';
+// The name is kept per tab (so two test tabs can have different names) and remembered for next time.
+const getName = () => (sessionStorage.getItem(NAME_KEY) || localStorage.getItem(NAME_KEY) || '').trim();
+const setName = (n) => {
+  const v = String(n).trim().slice(0, 20);
+  sessionStorage.setItem(NAME_KEY, v);
+  localStorage.setItem(NAME_KEY, v);
+};
+const newId = () => Math.random().toString(36).slice(2, 10) + Date.now().toString(36);
+const CODE_CHARS = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789'; // no I, L, O, 0, 1
+const genCode = () => Array.from({ length: 5 }, () => CODE_CHARS[Math.floor(Math.random() * CODE_CHARS.length)]).join('');
+
+function pageUrl(code) {
+  const u = new URL(location.href);
+  u.search = '';
+  u.hash = '';
+  if (code) u.searchParams.set('room', code);
+  if (forceLocal) u.searchParams.set('local', '1');
+  return u.toString();
+}
+
+function seatOf(room, id) {
+  if (!id || !room || !room.players) return null;
+  if (room.players.p0 && room.players.p0.id === id) return 0;
+  if (room.players.p1 && room.players.p1.id === id) return 1;
+  return null;
+}
+
+function modeBanner() {
+  if (net.mode !== 'local') return null;
+  return h('div', { class: 'banner' },
+    h('b', {}, 'Test mode. '),
+    'Online play isn’t switched on yet, so rooms only work inside this browser. Open a room link in a second tab to play both sides. ',
+    'To play with friends over the internet, add your Firebase settings (see README.md).');
+}
+
+function problem(title, text) {
+  document.title = 'Kalikkalam';
+  mount(h('div', { class: 'panel problem' },
+    h('h2', {}, title),
+    h('p', {}, text),
+    h('a', { class: 'btn primary', href: pageUrl() }, 'Back to all games')));
+}
+
+/**
+ * Rebuild the game from the room's move list. Both players run the same
+ * moves through the same rules, so they always see the same board.
+ */
+function replay(game, room) {
+  const all = room.moves || {};
+  const moves = Object.keys(all).sort().map((k) => all[k]);
+  let round = 0;
+  let applied = 0;
+  let draws = 0;
+  const wins = [0, 0];
+  let st = game.init(rngFor(room.seed, 0), 0);
+  for (const m of moves) {
+    if (!m || typeof m !== 'object') continue;
+    if (m.t === 'new') {
+      if (game.status(st).over) {
+        round++;
+        applied++;
+        st = game.init(rngFor(room.seed, round), round % 2);
+      }
+      continue;
+    }
+    if (m.by !== 0 && m.by !== 1) continue;
+    if (game.status(st).over) continue;
+    let next = null;
+    try {
+      next = game.apply(structuredClone(st), m, m.by);
+    } catch (e) {
+      console.warn('Ignoring a move that could not be applied', m, e);
+    }
+    if (!next) continue;
+    st = next;
+    applied++;
+    const s = game.status(st);
+    if (s.over) {
+      if (s.winner === 0 || s.winner === 1) wins[s.winner]++;
+      else draws++;
+    }
+  }
+  return { st, round, applied, wins, draws };
+}
+
+// ---------- home page ----------
+function home() {
+  document.title = 'Kalikkalam · Games for two';
+  const nameIn = h('input', {
+    id: 'name', maxlength: 20, placeholder: 'e.g. Anu', value: getName(), autocomplete: 'nickname',
+    oninput: (e) => setName(e.target.value),
+  });
+  const codeIn = h('input', {
+    id: 'code', class: 'codein', maxlength: 5, placeholder: 'ABCDE', autocomplete: 'off',
+    autocapitalize: 'characters', spellcheck: 'false', inputmode: 'text',
+    oninput: (e) => { e.target.value = e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, ''); },
+  });
+  const join = (e) => {
+    e.preventDefault();
+    const c = codeIn.value.trim();
+    if (c.length !== 5) {
+      toast('Room codes have 5 letters and numbers');
+      codeIn.focus();
+      return;
+    }
+    location.href = pageUrl(c);
+  };
+  const card = (g) => h('button', {
+    class: 'gcard' + (g.kerala ? ' kerala' : ''),
+    onclick: (e) => create(g, e.currentTarget),
+  },
+  h('span', { class: 'gicon', 'aria-hidden': 'true' }, g.icon),
+  h('span', { class: 'gname' }, g.name, g.ml ? h('span', { class: 'ml', lang: 'ml' }, g.ml) : null),
+  h('span', { class: 'gblurb' }, g.blurb),
+  h('span', { class: 'gtag' }, g.type));
+
+  mount(
+    modeBanner(),
+    h('section', { class: 'hero' },
+      h('h1', {}, 'Play together, ', h('em', {}, 'anywhere')),
+      h('p', {}, 'Pick a game and send the room code to a friend. You each play on your own phone or computer.')),
+    h('section', { class: 'panel start' },
+      h('div', { class: 'field' }, h('label', { for: 'name' }, 'Your name'), nameIn),
+      h('form', { class: 'field', onsubmit: join },
+        h('label', { for: 'code' }, 'Got a room code?'),
+        h('div', { class: 'row' }, codeIn, h('button', { class: 'btn primary' }, 'Join')))),
+    h('h2', { class: 'sec' }, 'Start a game'),
+    h('div', { class: 'grid' }, GAMES.filter((g) => !g.kerala).map(card)),
+    h('h2', { class: 'sec' }, 'Kerala games'),
+    h('div', { class: 'grid' }, GAMES.filter((g) => g.kerala).map(card)),
+  );
+}
+
+async function create(game, btn) {
+  btn.disabled = true;
+  btn.classList.add('busy');
+  const id = newId();
+  const seed = Math.floor(Math.random() * 2 ** 31);
+  try {
+    for (let i = 0; i < 8; i++) {
+      const code = genCode();
+      const ok = await net.createRoom(code, game.id, { seed, p0: { id, name: getName() || 'Player 1', online: true } });
+      if (ok) {
+        sessionStorage.setItem('kk:id:' + code, id);
+        localStorage.setItem('kk:id:' + code, id);
+        location.href = pageUrl(code);
+        return;
+      }
+    }
+    toast('Couldn’t create a room. Please try again.');
+  } catch (e) {
+    console.error(e);
+    toast('Couldn’t reach the game server. Check your connection.');
+  }
+  btn.disabled = false;
+  btn.classList.remove('busy');
+}
+
+// ---------- room page ----------
+async function openRoom(code) {
+  mount(h('p', { class: 'loading' }, `Opening room ${code}…`));
+  let room;
+  try {
+    room = await net.get(code);
+  } catch (e) {
+    console.error(e);
+    return problem('Couldn’t open the room', 'Check your internet connection and try again.');
+  }
+  const game = room && byId(room.game);
+  if (!game) return problem(`Room ${code} wasn’t found`, 'Check the code and try again. Codes have 5 letters and numbers.');
+  document.title = `${game.name} · Kalikkalam`;
+
+  // Who am I in this room?
+  let id = sessionStorage.getItem('kk:id:' + code);
+  let seat = seatOf(room, id);
+  if (seat == null && net.mode !== 'local') {
+    // Re-opened the link after closing the tab: take back your seat if it's empty.
+    const saved = localStorage.getItem('kk:id:' + code);
+    const s = seatOf(room, saved);
+    if (s != null && room.players['p' + s].online !== true) {
+      id = saved;
+      seat = s;
+    }
+  }
+  const remember = () => {
+    sessionStorage.setItem('kk:id:' + code, id);
+    localStorage.setItem('kk:id:' + code, id);
+  };
+  if (seat != null) {
+    remember();
+    net.presence(code, 'p' + seat);
+  }
+
+  const link = pageUrl(code);
+  const copyLink = () => {
+    if (!navigator.clipboard) return window.prompt('Copy this link:', link);
+    navigator.clipboard.writeText(link).then(
+      () => toast('Link copied. Send it to your friend!'),
+      () => window.prompt('Copy this link:', link),
+    );
+  };
+
+  const els = {
+    invite: h('div', { class: 'invite-slot' }),
+    players: h('div', { class: 'players' }),
+    status: h('p', { class: 'status', 'aria-live': 'polite' }),
+    board: h('div', { class: `board g-${game.id}` }),
+    actions: h('div', { class: 'actions' }),
+  };
+  mount(
+    modeBanner(),
+    h('section', { class: 'room' },
+      h('div', { class: 'room-top' },
+        h('a', { class: 'back', href: pageUrl() }, '← All games'),
+        h('h1', {}, h('span', { class: 'ico', 'aria-hidden': 'true' }, game.icon), ' ', game.name,
+          game.ml ? h('span', { class: 'ml', lang: 'ml' }, game.ml) : null),
+        h('button', { class: 'codepill', title: 'Copy the invite link', onclick: copyLink },
+          h('small', {}, 'Room'), h('b', {}, code), h('span', { 'aria-hidden': 'true' }, '⧉'))),
+      els.invite, els.players, els.status, els.board, els.actions,
+      h('details', { class: 'rules panel' },
+        h('summary', {}, 'How to play'),
+        h('ul', {}, game.rules.map((r) => h('li', {}, r))))),
+  );
+
+  let current = room;
+  let lastKey = null;
+  let inviteMode = null;
+
+  const send = (move) => {
+    if (seat == null) return;
+    net.push(code, { ...move, by: seat }).catch((e) => {
+      console.error(e);
+      toast('That move didn’t send. Check your connection.');
+    });
+  };
+
+  async function join(name) {
+    setName(name);
+    id = id || newId();
+    let ok = false;
+    try {
+      ok = await net.claimSeat(code, 'p1', { id, name: name.trim() || 'Player 2', online: true });
+    } catch (e) {
+      console.error(e);
+    }
+    if (!ok) {
+      toast('Someone else just took the second seat.');
+      return;
+    }
+    seat = 1;
+    remember();
+    net.presence(code, 'p1');
+    lastKey = null;
+    update(current);
+  }
+
+  function renderInvite(players, names) {
+    let mode = 'none';
+    if (seat === 0 && !players.p1) mode = 'share';
+    else if (seat == null && !players.p1) mode = 'join';
+    else if (seat == null) mode = 'watch';
+    if (mode === inviteMode) return;
+    inviteMode = mode;
+
+    if (mode === 'share') {
+      const wa = `https://wa.me/?text=${encodeURIComponent(`Play ${game.name} with me on Kalikkalam! ${link}`)}`;
+      els.invite.replaceChildren(h('div', { class: 'panel invite' },
+        h('p', { class: 'lead' }, 'Send this code or link to your friend'),
+        h('div', { class: 'bigcode', 'aria-label': 'Room code ' + code.split('').join(' ') },
+          [...code].map((ch) => h('span', {}, ch))),
+        h('div', { class: 'row center' },
+          h('button', { class: 'btn primary', onclick: copyLink }, 'Copy link'),
+          navigator.share
+            ? h('button', {
+              class: 'btn',
+              onclick: () => navigator.share({ title: 'Kalikkalam', text: `Play ${game.name} with me!`, url: link }).catch(() => {}),
+            }, 'Share…')
+            : null,
+          h('a', { class: 'btn', href: wa, target: '_blank', rel: 'noopener' }, 'WhatsApp')),
+        h('p', { class: 'hint' }, net.mode === 'local'
+          ? 'Test mode: open this link in another tab of this browser to play the other side.'
+          : 'They can also type the code on the home page. The game starts as soon as they join.')));
+    } else if (mode === 'join') {
+      const nameIn = h('input', { id: 'joinname', maxlength: 20, placeholder: 'Your name', value: getName(), autocomplete: 'nickname' });
+      els.invite.replaceChildren(h('form', {
+        class: 'panel invite',
+        onsubmit: (e) => { e.preventDefault(); join(nameIn.value); },
+      },
+      h('p', { class: 'lead' }, h('b', {}, names[0]), ' invited you to play ', h('b', {}, game.name), '.'),
+      h('div', { class: 'row center' }, h('label', { class: 'sr', for: 'joinname' }, 'Your name'), nameIn,
+        h('button', { class: 'btn primary' }, 'Join game'))));
+    } else if (mode === 'watch') {
+      els.invite.replaceChildren(h('p', { class: 'panel invite hint' }, 'This room already has two players. You’re watching.'));
+    } else {
+      els.invite.replaceChildren();
+    }
+  }
+
+  function update(r) {
+    if (!r) {
+      els.status.textContent = 'This room is no longer available.';
+      return;
+    }
+    current = r;
+    const players = r.players || {};
+    const names = [players.p0?.name || 'Player 1', players.p1?.name || 'Player 2'];
+    const ready = !!(players.p0 && players.p1);
+    const v = replay(game, r);
+    const st = game.status(v.st);
+    const canMove = ready && seat != null && !st.over && st.turn === seat;
+    const ctx = {
+      seat, names, ready, canMove, send,
+      round: v.round,
+      applied: v.applied,
+      now: () => net.now(),
+      live: (r.live && r.live['r' + v.round]) || {},
+      setLive: (val) => {
+        if (seat == null) return;
+        net.setLive(code, `r${v.round}/p${seat}`, val).catch(() => {});
+      },
+    };
+
+    renderInvite(players, names);
+
+    // Player chips
+    const roles = (game.roles && game.roles(v.st)) || [];
+    const scores = (game.score && game.score(v.st)) || [];
+    const chip = (i) => {
+      const pl = players['p' + i];
+      const off = net.mode !== 'local' && pl && pl.online === false;
+      const turn = ready && !st.over && st.turn === i;
+      return h('div', { class: `chip p${i}${turn ? ' turn' : ''}${seat === i ? ' me' : ''}${pl ? '' : ' empty'}${off ? ' off' : ''}` },
+        h('div', { class: 'chip-main' },
+          h('span', { class: 'disc', 'aria-hidden': 'true' }),
+          h('span', { class: 'who' }, pl ? names[i] : 'Waiting…'),
+          seat === i ? h('span', { class: 'tagx' }, 'you') : null,
+          off ? h('span', { class: 'tagx' }, 'offline') : null,
+          h('span', { class: 'wins', title: 'Games won in this room' }, '🏆 ', String(v.wins[i]))),
+        roles[i] || scores[i] != null
+          ? h('div', { class: 'chip-meta' }, roles[i] ? h('span', { class: 'role' }, roles[i]) : null,
+            scores[i] != null ? h('span', { class: 'sc' }, scores[i]) : null)
+          : null);
+    };
+    els.players.replaceChildren(chip(0), h('span', { class: 'vs' }, 'vs'), chip(1));
+
+    // Status line
+    let text;
+    const note = game.note ? game.note(v.st, ctx) : null;
+    if (!ready) text = seat === 0 ? 'Waiting for your friend to join…' : 'Waiting for a second player…';
+    else if (st.over) {
+      if (st.winner === 0 || st.winner === 1) text = seat === st.winner ? 'You win! 🎉' : `${names[st.winner]} wins!`;
+      else text = 'It’s a draw!';
+      if (game.overNote) text += ' ' + game.overNote(v.st, ctx);
+    } else if (note) text = note;
+    else if (st.turn == null) text = '';
+    else text = st.turn === seat ? 'Your turn' : `${names[st.turn]}’s turn`;
+    if (ready && !st.over && seat != null) {
+      const opp = players['p' + (1 - seat)];
+      if (net.mode !== 'local' && opp && opp.online === false) text += ` · ${names[1 - seat]} is offline`;
+    }
+    els.status.textContent = text;
+    els.status.className = 'status' + (st.over ? ' over' : canMove ? ' mine' : '');
+
+    // Actions
+    els.actions.replaceChildren(...[
+      st.over && seat != null ? h('button', { class: 'btn primary', onclick: () => send({ t: 'new' }) }, game.againLabel || 'Play again') : null,
+      h('span', { class: 'round' }, `Round ${v.round + 1}`, v.draws ? ` · ${v.draws} draw${v.draws > 1 ? 's' : ''}` : ''),
+    ].filter(Boolean));
+
+    // Board: only redraw when something in the game changed (live games redraw every update).
+    const key = JSON.stringify([v.round, v.applied, seat, ready, names]);
+    if (game.live || key !== lastKey) {
+      lastKey = key;
+      game.render(els.board, v.st, ctx);
+    }
+  }
+
+  net.watch(code, update);
+}
+
+// ---------- start ----------
+const roomCode = (params.get('room') || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+if (roomCode) openRoom(roomCode);
+else home();
