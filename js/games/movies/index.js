@@ -422,7 +422,7 @@ export default {
     {
       key: 'lang', label: 'Language', default: 'ml',
       choices: [
-        { v: 'ml', label: 'Malayalam', note: 'Films from 2001 on' },
+        { v: 'ml', label: 'Malayalam', note: 'Films from 2000 on' },
         { v: 'ta', label: 'Tamil', note: 'Coming soon', disabled: true },
         { v: 'hi', label: 'Hindi', note: 'Coming soon', disabled: true },
         { v: 'te', label: 'Telugu', note: 'Coming soon', disabled: true },

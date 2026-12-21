@@ -8,7 +8,7 @@ It's a static website (plain HTML, CSS and JavaScript, no build step), so it can
 
 | Game | Type |
 | --- | --- |
-| Guess the Movie: five clues per film, hardest first. Malayalam films from 2001 on, getting harder as you go | Quiz, 1 or 2 players |
+| Guess the Movie: five clues per film, hardest first. Malayalam films from 2000 on, getting harder as you go | Quiz, 1 or 2 players |
 | Memory Match: flip cards to find pairs (with Malayalam names on the cards) | Turn-based |
 | Word Guess: one sets a secret word, the other guesses before the lamp goes out | Turn-based |
 | Tic-Tac-Toe | Turn-based |
