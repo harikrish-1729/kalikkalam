@@ -34,11 +34,12 @@ const newId = () => Math.random().toString(36).slice(2, 10) + Date.now().toStrin
 const CODE_CHARS = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789'; // no I, L, O, 0, 1
 const genCode = () => Array.from({ length: 5 }, () => CODE_CHARS[Math.floor(Math.random() * CODE_CHARS.length)]).join('');
 
-function pageUrl(code, solo = false) {
+function pageUrl(code, solo = false, play = null) {
   const u = new URL(location.href);
   u.search = '';
   u.hash = '';
   if (code) u.searchParams.set('room', code);
+  if (play) u.searchParams.set('play', play);
   if (solo) u.searchParams.set('solo', '1');
   if (forceLocal) u.searchParams.set('local', '1');
   return u.toString();
@@ -200,6 +201,8 @@ function home() {
 // `keep` holds the choices made so far, when the screen is redrawn in another language.
 function setup(game, keep = null) {
   document.title = `${game.name} · Kalikkalam`;
+  // Its own address, so the phone's Back button goes back to the list of games.
+  if (new URLSearchParams(location.search).get('play') !== game.id) history.pushState(null, '', pageUrl(null, false, game.id));
   const nameIn = h('input', {
     id: 'setupname', maxlength: 20, placeholder: tr(game, 'namePh', 'e.g. Anu'),
     value: keep ? keep.name : getName(), autocomplete: 'nickname',
@@ -301,11 +304,12 @@ async function openRoom(code) {
   // Who am I in this room?
   let id = sessionStorage.getItem('kk:id:' + code);
   let seat = seatOf(room, id);
-  if (seat == null && net.mode !== 'local') {
+  if (seat == null && (net.mode !== 'local' || soloRoom)) {
     // Re-opened the link after closing the tab: take back your seat if it's empty.
+    // A single-player room lives only in this browser, so it's always yours to take back.
     const saved = localStorage.getItem('kk:id:' + code);
     const s = seatOf(room, saved);
-    if (s != null && room.players['p' + s].online !== true) {
+    if (s != null && (soloRoom || room.players['p' + s].online !== true)) {
       id = saved;
       seat = s;
     }
@@ -404,7 +408,8 @@ async function openRoom(code) {
     inviteMode = mode;
 
     if (mode === 'share') {
-      const wa = `https://wa.me/?text=${encodeURIComponent(`Play ${game.name} with me on Kalikkalam! ${link}`)}`;
+      const msg = tr(game, 'inviteMsg', (what) => `Play ${what} with me on Kalikkalam!`, tr(game, 'title', game.name));
+      const wa = `https://wa.me/?text=${encodeURIComponent(`${msg} ${link}`)}`;
       els.invite.replaceChildren(h('div', { class: 'panel invite' },
         h('p', { class: 'lead' }, tr(game, 'sendCode', 'Send this code or link to your friend')),
         h('div', { class: 'bigcode', 'aria-label': 'Room code ' + code.split('').join(' ') },
@@ -414,7 +419,7 @@ async function openRoom(code) {
           navigator.share
             ? h('button', {
               class: 'btn',
-              onclick: () => navigator.share({ title: 'Kalikkalam', text: `Play ${game.name} with me!`, url: link }).catch(() => {}),
+              onclick: () => navigator.share({ title: 'Kalikkalam', text: msg, url: link }).catch(() => {}),
             }, tr(game, 'share', 'Share…'))
             : null,
           h('a', { class: 'btn', href: wa, target: '_blank', rel: 'noopener' }, 'WhatsApp')),
@@ -440,7 +445,7 @@ async function openRoom(code) {
 
   function update(r) {
     if (!r) {
-      els.status.textContent = 'This room is no longer available.';
+      els.status.textContent = tr(game, 'roomGone', 'This room is no longer available.');
       return;
     }
     current = r;
@@ -527,5 +532,14 @@ async function openRoom(code) {
 
 // ---------- start ----------
 const roomCode = (params.get('room') || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+// Without a room: the list of games, or a game's settings screen (?play=movies).
+function route() {
+  const game = byId(new URLSearchParams(location.search).get('play') || '');
+  if (game && game.options) setup(game);
+  else home();
+}
 if (roomCode) openRoom(roomCode);
-else home();
+else {
+  route();
+  window.addEventListener('popstate', route);
+}

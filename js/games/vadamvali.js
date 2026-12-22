@@ -3,6 +3,7 @@ import { h } from '../ui.js';
 const WIN = 25; // pull this many taps ahead to win
 const LIMIT = 20000; // otherwise whoever is ahead after 20 seconds wins
 const LEAD = 3500; // countdown after both players are ready
+const GRACE = 4000; // if seat 0 has gone quiet this long after time is up, seat 1 may call the result
 
 function counts(el) {
   const s = el.__s;
@@ -53,21 +54,23 @@ function refresh(el) {
 
 function judge(el) {
   // Seat 0's browser keeps score and announces the result, so both players see the same winner.
+  // If seat 0 has left (closed the tab, lost the connection), seat 1 calls it once time is up.
   const s = el.__s;
   const ctx = el.__ctx;
-  if (!ctx || ctx.seat !== 0 || !ctx.ready || !s.startAt || s.done || el.__judged) return;
+  if (!ctx || (ctx.seat !== 0 && ctx.seat !== 1) || !ctx.ready || !s.startAt || s.done) return;
   const now = ctx.now();
-  if (now < s.startAt) return;
+  if (now < s.startAt || now < (el.__judged || 0)) return;
+  if (ctx.seat === 1 && now < s.startAt + LIMIT + GRACE + 1000) return;
   const live = ctx.live || {};
-  const c0 = Math.max(el.__count, live.p0 || 0);
-  const c1 = live.p1 || 0;
+  const c0 = Math.max(ctx.seat === 0 ? el.__count : 0, live.p0 || 0);
+  const c1 = Math.max(ctx.seat === 1 ? el.__count : 0, live.p1 || 0);
   const d = c0 - c1;
   let w;
   if (Math.abs(d) >= WIN) w = d > 0 ? 0 : 1;
   else if (now >= s.startAt + LIMIT) w = d === 0 ? -1 : d > 0 ? 0 : 1;
   else return;
-  el.__judged = true;
-  ctx.setLive(c0);
+  el.__judged = now + 3000; // try again later if the result somehow doesn't land
+  ctx.setLive(ctx.seat === 0 ? c0 : c1);
   ctx.send({ t: 'result', w, a: c0, b: c1 });
 }
 
@@ -115,7 +118,9 @@ export default {
       return s;
     }
     if (m.t === 'result') {
-      if (by !== 0 || !s.startAt || s.done) return null;
+      if (!s.startAt || s.done) return null;
+      // Seat 1 may only call it when seat 0 hasn't, well after the time limit.
+      if (by !== 0 && !(by === 1 && Number(m.at) >= s.startAt + LIMIT + GRACE)) return null;
       s.done = true;
       s.winner = m.w === 0 || m.w === 1 ? m.w : null;
       s.final = [Number(m.a) || 0, Number(m.b) || 0];
@@ -151,7 +156,7 @@ export default {
       el.__round = ctx.round;
       el.__seat = ctx.seat;
       el.__count = 0;
-      el.__judged = false;
+      el.__judged = 0;
       const ui = {
         wrap: h('div', { class: 'vv-ropewrap' }, h('div', { class: 'vv-rope' }), h('div', { class: 'vv-ribbon' })),
         count: h('div', { class: 'vv-count', 'aria-live': 'assertive' }),

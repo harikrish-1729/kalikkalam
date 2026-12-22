@@ -103,7 +103,7 @@ export default {
 
   note(s, ctx) {
     const guesser = 1 - s.setter;
-    if (!s.word) return ctx.seat === s.setter ? 'Choose a secret word' : `${ctx.names[s.setter]} is choosing a word…`;
+    if (!s.word) return ctx.seat === s.setter ? 'Choose a secret word' : `${ctx.names[s.setter]} is choosing a secret word…`;
     return ctx.seat === guesser ? 'Guess a letter' : `${ctx.names[guesser]} is guessing…`;
   },
 

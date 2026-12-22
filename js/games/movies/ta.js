@@ -49,7 +49,7 @@ export default [
   M('kushi', 'Kushi', 2000, 2, [
     ['year', 'A May 2000 romantic comedy.'],
     ['story', 'Two young people who are clearly in love keep fighting because neither will admit it first.'],
-    ['music', 'Music by Deva; "Kattipudi Kattipudida" was a rage.'],
+    ['music', 'Music by Deva; “Kattipudi Kattipudida” was a rage.'],
     ['cast', 'Written and directed by S. J. Suryah, who remade it in Telugu.'],
     ['cast', 'Vijay and Jyothika.'],
   ]),
@@ -91,21 +91,21 @@ export default [
   // ---------- 2001 ----------
   M('dheena', 'Dheena', 2001, 2, [
     ['year', 'A January 2001 action film.'],
-    ['trivia', 'Its hero got the nickname "Thala" from this film.'],
+    ['trivia', 'Its hero got the nickname “Thala” from this film.'],
     ['story', 'A short-tempered young man who does his elder brother’s dirty work falls in love, and the brothers’ enemies close in.'],
     ['cast', 'A. R. Murugadoss’s first film; music by Yuvan Shankar Raja; Suresh Gopi plays the elder brother.'],
     ['cast', 'Ajith Kumar and Laila.'],
   ]),
   M('minnale', 'Minnale', 2001, 2, [
     ['year', 'A February 2001 romance.'],
-    ['music', 'Harris Jayaraj’s debut; "Vaseegara" became a classic.'],
+    ['music', 'Harris Jayaraj’s debut; “Vaseegara” became a classic.'],
     ['story', 'A man pretends to be a woman’s fiancé, his old college rival, to win her over.'],
     ['cast', 'Gautham Menon’s first film; Abbas plays the rival; remade in Hindi as Rehnaa Hai Terre Dil Mein.'],
     ['cast', 'Madhavan and Reemma Sen.'],
   ]),
   M('friends', 'Friends', 2001, 2, [
     ['year', 'A January 2001 comedy-drama.'],
-    ['trivia', 'Vadivelu’s contractor "Nesamani" became an internet sensation years later.'],
+    ['trivia', 'Vadivelu’s contractor “Nesamani” became an internet sensation years later.'],
     ['story', 'Two inseparable pals take a painting job at a rich family’s house, where love and a tragedy test their bond.'],
     ['cast', 'Directed by Siddique, remaking his own Malayalam film; music by Ilaiyaraaja.'],
     ['cast', 'Vijay and Suriya.'],
@@ -184,13 +184,13 @@ export default [
   M('run', 'Run', 2002, 2, [
     ['year', 'A 2002 action romance.'],
     ['story', 'A young man from the countryside falls for the sister of a violent Chennai gangster.'],
-    ['music', 'Music by Vidyasagar; "Kadhal Pisase" was a hit.'],
+    ['music', 'Music by Vidyasagar; “Kadhal Pisase” was a hit.'],
     ['cast', 'Directed by N. Lingusamy; remade in Hindi with Abhishek Bachchan.'],
     ['cast', 'Madhavan and Meera Jasmine.'],
   ]),
   M('gemini', 'Gemini', 2002, 2, [
     ['year', 'An April 2002 crime drama.'],
-    ['music', 'Its song "O Podu" swept Tamil Nadu.'],
+    ['music', 'Its song “O Podu” swept Tamil Nadu.'],
     ['story', 'A Chennai gangster tries to go straight with the help of a police officer.'],
     ['cast', 'Directed by Saran; Kalabhavan Mani plays a rival gangster known for his animal impressions.'],
     ['cast', 'Vikram in the title role.'],
@@ -219,7 +219,7 @@ export default [
   M('azhagi', 'Azhagi', 2002, 3, [
     ['year', 'A January 2002 romantic drama.'],
     ['story', 'A married man meets his childhood sweetheart again, now poor and struggling, and quietly tries to help her.'],
-    ['music', 'Music by Ilaiyaraaja; "Oliyile Therivadhu Devadhaiya" is still loved.'],
+    ['music', 'Music by Ilaiyaraaja; “Oliyile Therivadhu Devadhaiya” is still loved.'],
     ['cast', 'Directed by Thangar Bachan; Devayani plays the wife.'],
     ['cast', 'Parthiban and Nandita Das.'],
   ]),
@@ -246,7 +246,7 @@ export default [
   ]),
   M('youth', 'Youth', 2002, 3, [
     ['year', 'A 2002 romantic drama.'],
-    ['music', 'Its song "Aal Thotta Boopathy" was a dance-floor hit.'],
+    ['music', 'Its song “Aal Thotta Boopathy” was a dance-floor hit.'],
     ['trivia', 'A remake of the Telugu film Chiru Navvutho.'],
     ['cast', 'Directed by Vincent Selva; music by Mani Sharma.'],
     ['cast', 'Vijay and Shaheen Khan.'],
@@ -310,8 +310,8 @@ export default [
   ]),
   M('winner', 'Winner', 2003, 3, [
     ['year', 'A 2003 comedy.'],
-    ['trivia', 'Vadivelu’s "Kaipulla" became one of the most quoted comic characters in Tamil.'],
-    ['trivia', 'Kaipulla’s gang calls itself the "Varutha Padatha Valibar Sangam", later used as a film title.'],
+    ['trivia', 'Vadivelu’s “Kaipulla” became one of the most quoted comic characters in Tamil.'],
+    ['trivia', 'Kaipulla’s gang calls itself the “Varutha Padatha Valibar Sangam”, later used as a film title.'],
     ['cast', 'Directed by Sundar C.; Kiran Rathod co-stars.'],
     ['cast', 'Prashanth plays the hero.'],
   ]),
@@ -324,7 +324,7 @@ export default [
   ]),
   M('thirudathirudi', 'Thiruda Thirudi', 2003, 3, [
     ['year', 'A 2003 romantic comedy.'],
-    ['music', 'Its song "Manmatha Raasa" became a craze.'],
+    ['music', 'Its song “Manmatha Raasa” became a craze.'],
     ['story', 'A carefree young man and his feisty neighbour clash constantly before falling in love.'],
     ['cast', 'Directed by Subramaniam Siva; music by Dhina.'],
     ['cast', 'Dhanush and Chaya Singh.'],
@@ -333,13 +333,13 @@ export default [
   M('ghilli', 'Ghilli', 2004, 1, [
     ['year', 'An April 2004 action film.'],
     ['story', 'A kabaddi player rescues a girl from a powerful Madurai thug who wants to marry her, and hides her in his home.'],
-    ['trivia', 'A remake of the Telugu film Okkadu; Prakash Raj’s "Chellam" line became iconic.'],
+    ['trivia', 'A remake of the Telugu film Okkadu; Prakash Raj’s “Chellam” line became iconic.'],
     ['cast', 'Directed by Dharani; music by Vidyasagar; Trisha co-stars.'],
     ['cast', 'Vijay plays Saravanavelu.'],
   ]),
   M('autograph', 'Autograph', 2004, 2, [
     ['year', 'A February 2004 drama.'],
-    ['music', '"Ovvoru Pookalume" won National Awards for its singer and lyricist.'],
+    ['music', '“Ovvoru Pookalume” won National Awards for its singer and lyricist.'],
     ['story', 'A man about to marry travels to invite the women he loved at different stages of his life.'],
     ['cast', 'Music by Bharadwaj; Sneha, Gopika and Mallika co-star.'],
     ['cast', 'Cheran wrote, directed and starred.'],
@@ -374,7 +374,7 @@ export default [
   ]),
   M('7g', '7G Rainbow Colony', 2004, 2, [
     ['year', 'An October 2004 romantic drama.'],
-    ['music', 'Music by Yuvan Shankar Raja; "Ninaithu Ninaithu" became a classic.'],
+    ['music', 'Music by Yuvan Shankar Raja; “Ninaithu Ninaithu” became a classic.'],
     ['story', 'An aimless young man falls for a girl whose family has just moved into his housing estate.'],
     ['cast', 'Written and directed by Selvaraghavan.'],
     ['cast', 'Ravi Krishna and Sonia Agarwal.'],
@@ -453,7 +453,7 @@ export default [
   M('sandakozhi', 'Sandakozhi', 2005, 2, [
     ['year', 'A December 2005 action film.'],
     ['story', 'A Chennai college student’s easy life is shattered when a ruthless thug comes after his father, a respected village elder.'],
-    ['music', 'Music by Yuvan Shankar Raja; "Dhavanipotta Deepavali" was a hit.'],
+    ['music', 'Music by Yuvan Shankar Raja; “Dhavanipotta Deepavali” was a hit.'],
     ['cast', 'Directed by N. Lingusamy; Rajkiran plays the father and Lal the villain.'],
     ['cast', 'Vishal and Meera Jasmine.'],
   ]),
@@ -482,7 +482,7 @@ export default [
   M('vettaiyaadu', 'Vettaiyaadu Vilaiyaadu', 2006, 2, [
     ['year', 'An August 2006 cop thriller.'],
     ['story', 'A police officer chases two serial-killer medical students from Tamil Nadu to New York.'],
-    ['music', 'Music by Harris Jayaraj; "Paartha Mudhal Naale" is a favourite.'],
+    ['music', 'Music by Harris Jayaraj; “Paartha Mudhal Naale” is a favourite.'],
     ['cast', 'Directed by Gautham Menon; Jyothika co-stars.'],
     ['cast', 'Kamal Haasan plays DCP Raghavan.'],
   ]),
@@ -523,7 +523,7 @@ export default [
   ]),
   M('sillunu', 'Sillunu Oru Kaadhal', 2006, 3, [
     ['year', 'A September 2006 romantic drama.'],
-    ['music', 'Music by A. R. Rahman; "Munbe Vaa" is a favourite.'],
+    ['music', 'Music by A. R. Rahman; “Munbe Vaa” is a favourite.'],
     ['story', 'A wife reads her husband’s old diary and learns about the girl he loved in college.'],
     ['cast', 'Directed by Krishna; Bhumika Chawla plays the college girlfriend.'],
     ['cast', 'Suriya and Jyothika.'],
@@ -537,7 +537,7 @@ export default [
   ], ['Something Something Unakkum Enakkum']),
   M('vallavan', 'Vallavan', 2006, 3, [
     ['year', 'A Diwali 2006 romantic thriller.'],
-    ['music', 'Music by Yuvan Shankar Raja; "Loosu Penne" was a hit.'],
+    ['music', 'Music by Yuvan Shankar Raja; “Loosu Penne” was a hit.'],
     ['story', 'A college student falls for an older lecturer, while an obsessive old classmate refuses to let him go.'],
     ['cast', 'Nayanthara and Reemma Sen co-star.'],
     ['cast', 'Silambarasan wrote, directed and starred.'],
@@ -548,7 +548,7 @@ export default [
     ['story', 'A software architect returns from the US to build free hospitals and colleges, and fights black money when corrupt men block him.'],
     ['music', 'Music by A. R. Rahman.'],
     ['cast', 'Directed by Shankar for AVM Productions; Shriya Saran co-stars and Suman is the villain.'],
-    ['cast', 'Rajinikanth, also known as "The Boss".'],
+    ['cast', 'Rajinikanth, also known as “The Boss”.'],
   ], ['Sivaji: The Boss']),
   M('pokkiri', 'Pokkiri', 2007, 1, [
     ['year', 'A January 2007 action film.'],
@@ -631,7 +631,7 @@ export default [
   M('subramaniapuram', 'Subramaniapuram', 2008, 2, [
     ['year', 'A July 2008 period crime drama.'],
     ['story', 'In 1980 Madurai, jobless friends are used and betrayed by a local politician’s family.'],
-    ['music', 'Music by James Vasanthan; "Kangal Irandal" was a hit.'],
+    ['music', 'Music by James Vasanthan; “Kangal Irandal” was a hit.'],
     ['cast', 'M. Sasikumar wrote, directed and acted in it; Swathi co-stars.'],
     ['cast', 'Jai and Sasikumar.'],
   ]),
@@ -666,7 +666,7 @@ export default [
   M('anjathe', 'Anjathe', 2008, 3, [
     ['year', 'A February 2008 crime thriller.'],
     ['story', 'Two childhood friends end up on opposite sides of the law, one a police officer and the other a criminal.'],
-    ['music', 'Its song "Kathaala Kannala" was a hit.'],
+    ['music', 'Its song “Kathaala Kannala” was a hit.'],
     ['cast', 'Written and directed by Mysskin; Prasanna plays the villain.'],
     ['cast', 'Narain and Ajmal.'],
   ]),
@@ -695,7 +695,7 @@ export default [
   M('naadodigal', 'Naadodigal', 2009, 2, [
     ['year', 'A June 2009 drama.'],
     ['story', 'Friends pay a heavy price to help a couple elope, then learn the couple have split up.'],
-    ['music', 'Music by Sundar C. Babu; "Sambo Siva Sambo" became an anthem.'],
+    ['music', 'Music by Sundar C. Babu; “Sambo Siva Sambo” became an anthem.'],
     ['cast', 'Written and directed by Samuthirakani.'],
     ['cast', 'M. Sasikumar leads.'],
   ]),
@@ -711,7 +711,7 @@ export default [
     ['story', 'A small-town youth who idolises a tough police officer comes to Chennai to study and clashes with a gangster.'],
     ['music', 'Music by Vijay Antony.'],
     ['cast', 'Directed by Babu Sivan; Anushka Shetty co-stars.'],
-    ['cast', 'Vijay plays "Police" Ravi.'],
+    ['cast', 'Vijay plays “Police” Ravi.'],
   ]),
   M('aadhavan', 'Aadhavan', 2009, 3, [
     ['year', 'A Diwali 2009 action comedy.'],
@@ -744,7 +744,7 @@ export default [
   M('vennila', 'Vennila Kabadi Kuzhu', 2009, 3, [
     ['year', 'A January 2009 sports drama.'],
     ['story', 'A team of village kabaddi players who keep losing get one shot at a big tournament in Madurai.'],
-    ['trivia', 'Soori’s parotta-eating contest earned him the nickname "Parotta Soori".'],
+    ['trivia', 'Soori’s parotta-eating contest earned him the nickname “Parotta Soori”.'],
     ['cast', 'Suseenthiran’s first film as director.'],
     ['cast', 'Vishnu Vishal’s first film.'],
   ]),
@@ -773,7 +773,7 @@ export default [
   M('vtv', 'Vinnaithaandi Varuvaayaa', 2010, 2, [
     ['year', 'A February 2010 romance.'],
     ['story', 'An aspiring film director from a Hindu family falls for a Malayali Christian girl who lives upstairs.'],
-    ['music', 'A. R. Rahman’s songs, like "Hosanna", were huge hits.'],
+    ['music', 'A. R. Rahman’s songs, like “Hosanna”, were huge hits.'],
     ['cast', 'Directed by Gautham Menon; made in Telugu at the same time as Ye Maaya Chesave.'],
     ['cast', 'Silambarasan and Trisha play Karthik and Jessie.'],
   ], ['VTV']),
@@ -907,7 +907,7 @@ export default [
   M('mayakkam', 'Mayakkam Enna', 2011, 3, [
     ['year', 'A November 2011 drama.'],
     ['story', 'A struggling wildlife photographer falls for his friend’s girlfriend, and ambition drives him to the edge.'],
-    ['music', 'Music by G. V. Prakash Kumar; "Pirai Thedum" is a favourite.'],
+    ['music', 'Music by G. V. Prakash Kumar; “Pirai Thedum” is a favourite.'],
     ['cast', 'Directed by Selvaraghavan.'],
     ['cast', 'Dhanush and Richa Gangopadhyay.'],
   ]),
@@ -937,12 +937,12 @@ export default [
     ['year', 'A January 2012 comedy-drama.'],
     ['trivia', 'A remake of the Hindi hit 3 Idiots.'],
     ['story', 'Two engineering graduates search for the brilliant, rule-breaking friend who vanished after college.'],
-    ['cast', 'Directed by Shankar; Jiiva, Srikanth and Ileana co-star; Sathyaraj plays "Virus".'],
+    ['cast', 'Directed by Shankar; Jiiva, Srikanth and Ileana co-star; Sathyaraj plays “Virus”.'],
     ['cast', 'Vijay plays Panchavan Paarivendhan.'],
   ]),
   M('moonu', '3', 2012, 2, [
     ['year', 'A March 2012 romantic drama.'],
-    ['music', 'Its song "Why This Kolaveri Di" went viral worldwide before release.'],
+    ['music', 'Its song “Why This Kolaveri Di” went viral worldwide before release.'],
     ['story', 'A young man with bipolar disorder hides his illness from the woman he loves.'],
     ['cast', 'Aishwarya R. Dhanush’s first film as director; Anirudh Ravichander’s debut as composer.'],
     ['cast', 'Dhanush and Shruti Haasan.'],
@@ -957,7 +957,7 @@ export default [
   M('attakathi', 'Attakathi', 2012, 3, [
     ['year', 'An August 2012 romantic comedy.'],
     ['story', 'A small-town youth keeps falling in love, and keeps getting rejected.'],
-    ['music', 'Santhosh Narayanan’s first film as composer; "Aadi Pona Aavani" was a hit.'],
+    ['music', 'Santhosh Narayanan’s first film as composer; “Aadi Pona Aavani” was a hit.'],
     ['cast', 'Pa. Ranjith’s first film as director.'],
     ['cast', 'Dinesh plays Dinakaran.'],
   ]),
@@ -973,7 +973,7 @@ export default [
     ['story', 'A young man hits his head playing cricket days before his wedding and keeps forgetting the past year.'],
     ['trivia', 'Based on a real incident that happened to its cinematographer.'],
     ['cast', 'Balaji Tharaneetharan’s first film.'],
-    ['cast', 'Vijay Sethupathi plays the groom, who keeps asking "Enna aachu?"'],
+    ['cast', 'Vijay Sethupathi plays the groom, who keeps asking “Enna aachu?”'],
   ], ['NKPK']),
   M('okok', 'Oru Kal Oru Kannadi', 2012, 3, [
     ['year', 'An April 2012 romantic comedy.'],
@@ -1069,7 +1069,7 @@ export default [
   ]),
   M('thalaivaa', 'Thalaivaa', 2013, 3, [
     ['year', 'An August 2013 action drama.'],
-    ['controversy', 'Its Tamil Nadu release was held up for days, and its tagline "Time to Lead" was dropped.'],
+    ['controversy', 'Its Tamil Nadu release was held up for days, and its tagline “Time to Lead” was dropped.'],
     ['story', 'A dance-troupe owner in Australia learns his father is a Tamil leader in Mumbai and is drawn into his world.'],
     ['cast', 'Directed by A. L. Vijay; music by G. V. Prakash Kumar; Sathyaraj plays the father; Amala Paul co-stars.'],
     ['cast', 'Vijay plays Vishwa.'],
@@ -1077,13 +1077,13 @@ export default [
   M('mariyan', 'Mariyan', 2013, 3, [
     ['year', 'A July 2013 survival drama.'],
     ['story', 'A fisherman who goes to Sudan for work is kidnapped by militants and tries to escape across the desert.'],
-    ['music', 'Music by A. R. Rahman; "Nenjae Ezhu" is a favourite.'],
+    ['music', 'Music by A. R. Rahman; “Nenjae Ezhu” is a favourite.'],
     ['cast', 'Directed by Bharathbala; Parvathy co-stars.'],
     ['cast', 'Dhanush in the title role.'],
   ]),
   M('iab', 'Idharkuthane Aasaipattai Balakumara', 2013, 3, [
     ['year', 'A December 2013 comedy.'],
-    ['trivia', 'A line about "Kumudha" being happy became a hugely popular meme.'],
+    ['trivia', 'A line about “Kumudha” being happy became a hugely popular meme.'],
     ['story', 'Two unrelated groups of losers in Chennai stumble into each other’s troubles.'],
     ['cast', 'Directed by Gokul; Ashwin Kakumanu and Swathi co-star.'],
     ['cast', 'Vijay Sethupathi plays Sumaar Moonji Kumar.'],
@@ -1154,7 +1154,7 @@ export default [
   ]),
   M('sathuranga', 'Sathuranga Vettai', 2014, 3, [
     ['year', 'A July 2014 crime thriller.'],
-    ['story', 'A slick con man runs scams from emu farms to "rice pullers", until his victims catch up with him.'],
+    ['story', 'A slick con man runs scams from emu farms to “rice pullers”, until his victims catch up with him.'],
     ['trivia', 'H. Vinoth’s first film as director.'],
     ['cast', 'Ishaara Nair co-stars.'],
     ['cast', 'Natraj Subramanian plays the con man Gandhi Babu.'],
@@ -1198,7 +1198,7 @@ export default [
   M('vedalam', 'Vedalam', 2015, 2, [
     ['year', 'A Diwali 2015 action drama.'],
     ['story', 'A meek Kolkata taxi driver devoted to his sister hides a violent past.'],
-    ['music', 'Music by Anirudh Ravichander; "Aaluma Doluma" was a rage.'],
+    ['music', 'Music by Anirudh Ravichander; “Aaluma Doluma” was a rage.'],
     ['cast', 'Directed by Siva; Lakshmi Menon plays the sister; Shruti Haasan co-stars.'],
     ['cast', 'Ajith Kumar plays Ganesh.'],
   ]),
@@ -1233,7 +1233,7 @@ export default [
   M('anegan', 'Anegan', 2015, 3, [
     ['year', 'A February 2015 romantic thriller.'],
     ['story', 'A couple’s love is tied across several past lives, from Burma to the present day.'],
-    ['music', 'Music by Harris Jayaraj; "Danga Maari Oodhari" was a hit.'],
+    ['music', 'Music by Harris Jayaraj; “Danga Maari Oodhari” was a hit.'],
     ['cast', 'Directed by K. V. Anand; Karthik plays the villain; Amyra Dastur co-stars.'],
     ['cast', 'Dhanush in several roles.'],
   ]),
@@ -1264,7 +1264,7 @@ export default [
     ['trivia', 'An airline painted a plane with its star’s image for the release.'],
     ['story', 'An ageing Malaysian Tamil gangster released after 25 years in prison seeks revenge and searches for his wife.'],
     ['cast', 'Directed by Pa. Ranjith; music by Santhosh Narayanan; Radhika Apte plays his wife.'],
-    ['cast', 'Rajinikanth, saying "Magizhchi".'],
+    ['cast', 'Rajinikanth, saying “Magizhchi”.'],
   ]),
   M('theri', 'Theri', 2016, 1, [
     ['year', 'An April 2016 action drama.'],
@@ -1338,7 +1338,7 @@ export default [
   ]),
   M('aym', 'Achcham Yenbadhu Madamaiyada', 2016, 3, [
     ['year', 'A November 2016 romantic thriller.'],
-    ['music', 'A. R. Rahman’s songs, especially "Thalli Pogathey", were hits before release.'],
+    ['music', 'A. R. Rahman’s songs, especially “Thalli Pogathey”, were hits before release.'],
     ['story', 'A young man on a bike trip with his sister’s friend is suddenly caught up in a deadly conspiracy.'],
     ['cast', 'Directed by Gautham Menon; Manjima Mohan’s Tamil debut.'],
     ['cast', 'Silambarasan plays the hero.'],
@@ -1481,7 +1481,7 @@ export default [
   M('kolamaavu', 'Kolamaavu Kokila', 2018, 2, [
     ['year', 'An August 2018 dark comedy.'],
     ['story', 'A shy middle-class woman starts smuggling cocaine to pay for her mother’s cancer treatment.'],
-    ['music', 'Music by Anirudh Ravichander; "Kalyana Vayasu" was a hit.'],
+    ['music', 'Music by Anirudh Ravichander; “Kalyana Vayasu” was a hit.'],
     ['cast', 'Nelson Dilipkumar’s first film; Yogi Babu co-stars.'],
     ['cast', 'Nayanthara in the title role.'],
   ], ['CoCo']),
@@ -1531,7 +1531,7 @@ export default [
   M('bigil', 'Bigil', 2019, 1, [
     ['year', 'A Diwali 2019 sports drama.'],
     ['story', 'A former footballer turned local don coaches the Tamil Nadu women’s football team.'],
-    ['music', 'Music by A. R. Rahman; "Singappenney" became an anthem.'],
+    ['music', 'Music by A. R. Rahman; “Singappenney” became an anthem.'],
     ['cast', 'Directed by Atlee; Nayanthara and Jackie Shroff co-star.'],
     ['cast', 'Vijay plays Michael and his father Rayappan.'],
   ]),
@@ -1652,21 +1652,21 @@ export default [
   M('master', 'Master', 2021, 1, [
     ['year', 'A January 2021 action film, among the first big releases after the lockdown.'],
     ['story', 'An alcoholic college professor is sent to a juvenile home where a gangster uses the boys for his crimes.'],
-    ['music', 'Music by Anirudh Ravichander; "Vaathi Coming" was everywhere.'],
+    ['music', 'Music by Anirudh Ravichander; “Vaathi Coming” was everywhere.'],
     ['cast', 'Directed by Lokesh Kanagaraj; Vijay Sethupathi plays the villain Bhavani; Malavika Mohanan co-stars.'],
     ['cast', 'Vijay plays JD.'],
   ]),
   M('karnan', 'Karnan', 2021, 2, [
     ['year', 'An April 2021 drama.'],
     ['story', 'A young man fights back when his village, denied even a bus stop, faces police brutality.'],
-    ['music', 'Music by Santhosh Narayanan; "Kandaa Vara Sollunga" is a favourite.'],
+    ['music', 'Music by Santhosh Narayanan; “Kandaa Vara Sollunga” is a favourite.'],
     ['cast', 'Directed by Mari Selvaraj; Rajisha Vijayan co-stars.'],
     ['cast', 'Dhanush in the title role.'],
   ]),
   M('doctor', 'Doctor', 2021, 2, [
     ['year', 'An October 2021 dark comedy.'],
     ['story', 'A stone-faced army medic goes after a child-trafficking gang in Goa when the niece of the woman who rejected him is kidnapped.'],
-    ['music', 'Music by Anirudh Ravichander; "Chellamma" was a hit.'],
+    ['music', 'Music by Anirudh Ravichander; “Chellamma” was a hit.'],
     ['cast', 'Directed by Nelson Dilipkumar; Priyanka Mohan co-stars.'],
     ['cast', 'Sivakarthikeyan plays Varun.'],
   ]),
@@ -1681,7 +1681,7 @@ export default [
     ['year', 'A July 2021 sports drama released on streaming.'],
     ['story', 'In 1970s North Madras, a labourer becomes the hope of a proud boxing clan during the Emergency.'],
     ['music', 'Music by Santhosh Narayanan.'],
-    ['cast', 'Directed by Pa. Ranjith; Pasupathy plays the coach and Shabeer Kallarakkal plays "Dancing Rose".'],
+    ['cast', 'Directed by Pa. Ranjith; Pasupathy plays the coach and Shabeer Kallarakkal plays “Dancing Rose”.'],
     ['cast', 'Arya plays Kabilan.'],
   ]),
   M('maanaadu', 'Maanaadu', 2021, 2, [
@@ -1708,7 +1708,7 @@ export default [
   M('jagame', 'Jagame Thandhiram', 2021, 3, [
     ['year', 'A June 2021 gangster film released on Netflix.'],
     ['story', 'A Madurai gangster is hired by a London crime boss to take on a rival who protects refugees.'],
-    ['music', 'Music by Santhosh Narayanan; "Rakita Rakita" was a hit.'],
+    ['music', 'Music by Santhosh Narayanan; “Rakita Rakita” was a hit.'],
     ['cast', 'Directed by Karthik Subbaraj; Aishwarya Lekshmi and James Cosmo co-star.'],
     ['cast', 'Dhanush plays Suruli.'],
   ]),
@@ -1730,7 +1730,7 @@ export default [
   M('beast', 'Beast', 2022, 2, [
     ['year', 'An April 2022 action thriller.'],
     ['story', 'A former RAW agent is inside a Chennai mall when terrorists hijack it.'],
-    ['music', 'Music by Anirudh Ravichander; "Arabic Kuthu" became a viral dance.'],
+    ['music', 'Music by Anirudh Ravichander; “Arabic Kuthu” became a viral dance.'],
     ['cast', 'Directed by Nelson Dilipkumar; Pooja Hegde co-stars.'],
     ['cast', 'Vijay plays Veera Raghavan.'],
   ]),
@@ -1794,9 +1794,9 @@ export default [
   M('jailer', 'Jailer', 2023, 1, [
     ['year', 'An August 2023 action comedy.'],
     ['story', 'A mild-mannered retired man turns ruthless when an idol-smuggling gang threatens his policeman son.'],
-    ['music', 'Music by Anirudh Ravichander; "Kaavaalaa" became a viral dance.'],
+    ['music', 'Music by Anirudh Ravichander; “Kaavaalaa” became a viral dance.'],
     ['cast', 'Directed by Nelson Dilipkumar; Vinayakan is the villain; Mohanlal and Shiva Rajkumar make cameos.'],
-    ['cast', 'Rajinikanth plays "Tiger" Muthuvel Pandian.'],
+    ['cast', 'Rajinikanth plays “Tiger” Muthuvel Pandian.'],
   ]),
   M('leo', 'Leo', 2023, 1, [
     ['year', 'An October 2023 action thriller.'],
@@ -1808,7 +1808,7 @@ export default [
   M('varisu', 'Varisu', 2023, 2, [
     ['year', 'A January 2023 family drama.'],
     ['story', 'The youngest son of a business tycoon comes home to hold together a family and an empire his brothers are tearing apart.'],
-    ['music', 'Music by S. Thaman; "Ranjithame" was a hit.'],
+    ['music', 'Music by S. Thaman; “Ranjithame” was a hit.'],
     ['cast', 'Directed by Vamshi Paidipally; Rashmika Mandanna co-stars; R. Sarathkumar plays the father.'],
     ['cast', 'Vijay plays Vijay Rajendran.'],
   ]),
@@ -1817,12 +1817,12 @@ export default [
     ['story', 'A mysterious man takes over a Chennai bank during a robbery to expose a huge financial scam.'],
     ['music', 'Music by Ghibran.'],
     ['cast', 'Directed by H. Vinoth; Manju Warrier co-stars.'],
-    ['cast', 'Ajith Kumar plays "Dark Devil".'],
+    ['cast', 'Ajith Kumar plays “Dark Devil”.'],
   ]),
   M('ps2', 'Ponniyin Selvan: Part 2', 2023, 2, [
     ['year', 'An April 2023 historical epic.'],
     ['story', 'The second half of the Chola saga, as the crown prince faces Nandini and his brother’s fate is revealed.'],
-    ['music', 'Music by A. R. Rahman; "Aga Naga" was a hit.'],
+    ['music', 'Music by A. R. Rahman; “Aga Naga” was a hit.'],
     ['cast', 'Directed by Mani Ratnam; Aishwarya Rai plays Nandini.'],
     ['cast', 'Vikram, Karthi, Jayam Ravi and Trisha return.'],
   ], ['PS2', 'Ponniyin Selvan 2']),
@@ -1844,7 +1844,7 @@ export default [
     ['year', 'A March 2023 period drama.'],
     ['story', 'A new police constable in the hills, sent to catch the leader of a separatist group, sees the brutality of his own force.'],
     ['music', 'Music by Ilaiyaraaja.'],
-    ['cast', 'Directed by Vetrimaaran from Jeyamohan’s short story Thunaivan; Vijay Sethupathi plays the rebel leader "Vaathiyaar".'],
+    ['cast', 'Directed by Vetrimaaran from Jeyamohan’s short story Thunaivan; Vijay Sethupathi plays the rebel leader “Vaathiyaar”.'],
     ['cast', 'Soori in his first lead role.'],
   ], ['Viduthalai', 'Viduthalai 1']),
   M('maamannan', 'Maamannan', 2023, 2, [
@@ -1914,13 +1914,13 @@ export default [
   M('vettaiyan', 'Vettaiyan', 2024, 2, [
     ['year', 'An October 2024 action drama.'],
     ['story', 'A famous encounter specialist realises he may have killed an innocent man and sets out to find the truth.'],
-    ['music', 'Music by Anirudh Ravichander; "Manasilaayo" was a hit.'],
+    ['music', 'Music by Anirudh Ravichander; “Manasilaayo” was a hit.'],
     ['cast', 'Directed by T. J. Gnanavel; Amitabh Bachchan, Fahadh Faasil and Rana Daggubati co-star.'],
     ['cast', 'Rajinikanth plays SP Athiyan.'],
   ]),
   M('maharaja', 'Maharaja', 2024, 1, [
     ['year', 'A June 2024 thriller.'],
-    ['story', 'A quiet barber walks into a police station to report that his dustbin, "Lakshmi", has been stolen.'],
+    ['story', 'A quiet barber walks into a police station to report that his dustbin, “Lakshmi”, has been stolen.'],
     ['trivia', 'Its hero’s 50th film, and later a hit in China.'],
     ['cast', 'Directed by Nithilan Saminathan; Anurag Kashyap plays the villain.'],
     ['cast', 'Vijay Sethupathi in the title role.'],
@@ -2093,7 +2093,7 @@ export default [
     ['hit', 'Grossed about ₹835 crore, the highest-grossing Tamil film of all time.'],
     ['story', 'Months after bringing down an idol-smuggling network, a retired man goes after the people above it.'],
     ['cast', 'Directed by Nelson Dilipkumar; music by Anirudh Ravichander; Vidya Balan, Mithun Chakraborty and S. J. Suryah join the cast.'],
-    ['cast', 'Rajinikanth returns as "Tiger" Muthuvel Pandian.'],
+    ['cast', 'Rajinikanth returns as “Tiger” Muthuvel Pandian.'],
   ]),
   M('jananayagan', 'Jana Nayagan', 2026, 1, [
     ['year', 'A July 2026 action drama, delayed from January by censor trouble.'],

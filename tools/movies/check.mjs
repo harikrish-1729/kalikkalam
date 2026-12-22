@@ -41,6 +41,11 @@ function checkData(code) {
       if (!KINDS.includes(kind)) bad('kind', m.id, kind);
       if (!en || en.length < 8) bad('short clue', m.id, en);
       if (/'/.test(en) || (mal && /'/.test(mal))) bad('straight apostrophe', m.id, en);
+      if (/"/.test(en) || (mal && /"/.test(mal))) bad('straight double quote (use “ ”)', m.id, en);
+      for (const t of [en, mal || '']) {
+        const open = (t.match(/“/g) || []).length;
+        if (open !== (t.match(/”/g) || []).length) bad('unbalanced “ ” quotes', m.id, t);
+      }
       if (isNew) {
         if (c.length !== 3 || !mal || mal.length < 8) bad('missing Malayalam', m.id, en);
         else if (!/[\u0D00-\u0D7F]/.test(mal)) bad('Malayalam clue has no Malayalam', m.id, mal);

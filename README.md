@@ -29,6 +29,7 @@ python3 -m http.server 8000
 ```
 
 Then open <http://localhost:8000>. Until Firebase is set up, the site runs in **test mode**: rooms only work between tabs of the same browser, so open the room link in a second tab to play both sides.
+Once Firebase is set up, add `?local=1` to the address (<http://localhost:8000/?local=1>) to use test mode anyway. Test rooms, and single-player games, are kept in the browser for two weeks.
 
 ## Switch on online play (Firebase, about 5 minutes)
 
@@ -70,7 +71,7 @@ index.html               page shell
 css/style.css            Kerala theme and the styles for each game
 js/app.js                home page, rooms, invites, scores
 js/firebase-config.js    your Firebase settings (empty = test mode)
-js/net/                  firebase.js (online) and local.js (test mode)
+js/net/                  firebase.js (online) and local.js (test mode and single-player games)
 js/games/                one file per game, listed in js/games/index.js
 js/games/movies/         Guess the Movie: the game (index.js), the Malayalam films (ml.js) and the Tamil films (ta.js)
 database.rules.json      Firebase security rules
