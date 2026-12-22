@@ -8,7 +8,7 @@ It's a static website (plain HTML, CSS and JavaScript, no build step), so it can
 
 | Game | Type |
 | --- | --- |
-| Guess the Movie: five clues per film, hardest first. Malayalam and Tamil films from 2000 on, getting harder as you go | Quiz, 1 or 2 players |
+| Guess the Movie: 5, 7 or 10 clues per film, trickiest first. Malayalam and Tamil films from 2000 on, getting harder as you go. Can be shown in English or Malayalam | Quiz, 1 or 2 players |
 | Memory Match: flip cards to find pairs (with Malayalam names on the cards) | Turn-based |
 | Word Guess: one sets a secret word, the other guesses before the lamp goes out | Turn-based |
 | Tic-Tac-Toe | Turn-based |
@@ -89,18 +89,20 @@ Then add it to the list in `js/games/index.js`.
 
 ## Adding films to Guess the Movie
 
-Films live in `js/games/movies/ml.js`. Each one has an id, title, year, a difficulty (`1` easy, `2` medium, `3` hard), five clues from hardest to easiest, and optional other spellings:
+Films live in `js/games/movies/ml.js` (Malayalam) and `ta.js` (Tamil). Each one has an id, title, year, a difficulty (`1` easy, `2` medium, `3` hard), clues from trickiest to easiest, and optional other spellings.
+
+Malayalam films are being rewritten in a new style: a Malayalam title and 10 clues, each in English and Malayalam. The comment at the top of `ml.js` explains what each of the 10 clues should be. A game with 5 or 7 clues picks a spread of the 10.
 
 ```js
-M('drishyam', 'Drishyam', 2013, 1, [
-  ['year', 'A family thriller released in December 2013.'],
-  ['hit', 'A record-breaking blockbuster, later remade in ...'],
-  ['story', '...'],
-  ['climax', '...'],
-  ['cast', 'Mohanlal plays Georgekutty, directed by Jeethu Joseph.'],
-], ['Dhrishyam']),
+F('narasimham', 'Narasimham', 'നരസിംഹം', 2000, 1, [
+  ['riddle', 'He walks out of jail and back into his village…', 'ജയിലിൽ നിന്നിറങ്ങി…'],
+  // … 10 clues in all …
+  ['cast', 'Mohanlal plays Poovalli Induchoodan…', 'മോഹൻലാൽ പൂവള്ളി ഇന്ദുചൂഡനായി…'],
+]),
 ```
 
-Clue kinds are `year`, `hit`, `music`, `story`, `climax`, `cast`, `trivia`, `award` and `controversy`. Only add films people know for something: a star, a famous song, a twist, a record. Keep the title's words out of the first four clues.
+Older films, and all the Tamil films, still have five English clues: `M('id', 'Title', year, tier, [[kind, text], …], [other spellings])`. In a 7- or 10-clue game they still show their five, and in Malayalam mode their clues show in English.
+
+Only add films people know for something: a star, a famous song, a twist, a record. Keep the title's words out of every clue but the last, and keep names of the cast and crew out of the first six.
 
 To add another language, create a file like `ta.js` in the same shape, add it to `LANGS` in `js/games/movies/index.js`, and remove `disabled: true` from that language in the game's `options`.

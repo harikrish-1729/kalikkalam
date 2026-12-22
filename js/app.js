@@ -44,6 +44,32 @@ function pageUrl(code, solo = false) {
   return u.toString();
 }
 
+/**
+ * A word or sentence of the site, in the language a game is showing (if the game has its own words
+ * for it), else the English given here. Functions get the extra arguments.
+ */
+function tr(game, key, en, ...args) {
+  const words = game && game.text ? game.text() : null;
+  const w = words && words[key] != null ? words[key] : en;
+  return typeof w === 'function' ? w(...args) : w;
+}
+
+/** English / Malayalam buttons, for games that can be shown in either. */
+function langSwitch(game, onChange) {
+  if (!game.display) return null;
+  const cur = game.display.get();
+  return h('div', { class: 'langswitch', role: 'group', 'aria-label': 'Language' },
+    game.display.choices.map(([v, label]) => h('button', {
+      type: 'button', class: v === cur ? 'on' : '', 'aria-pressed': String(v === cur), lang: v,
+      onclick: () => {
+        if (v === game.display.get()) return;
+        game.display.set(v);
+        onChange();
+      },
+    }, label)));
+}
+const shownLang = (game) => (game.display ? game.display.get() : null);
+
 const movesOf = (room) => {
   const all = (room && room.moves) || {};
   return Object.keys(all).sort().map((k) => all[k]);
@@ -171,39 +197,53 @@ function home() {
 }
 
 // Settings screen for games that have options (players, language, rounds…).
-function setup(game) {
+// `keep` holds the choices made so far, when the screen is redrawn in another language.
+function setup(game, keep = null) {
   document.title = `${game.name} · Kalikkalam`;
-  const nameIn = h('input', { id: 'setupname', maxlength: 20, placeholder: 'e.g. Anu', value: getName(), autocomplete: 'nickname' });
-  const groups = game.options.map((o) => h('fieldset', { class: 'opt' },
+  const nameIn = h('input', {
+    id: 'setupname', maxlength: 20, placeholder: tr(game, 'namePh', 'e.g. Anu'),
+    value: keep ? keep.name : getName(), autocomplete: 'nickname',
+  });
+  const options = game.options;
+  const groups = options.map((o) => h('fieldset', { class: 'opt' },
     h('legend', {}, o.label),
     h('div', { class: 'opt-choices' }, o.choices.map((c, i) => h('label', { class: 'opt-choice' + (c.disabled ? ' off' : '') },
-      h('input', { type: 'radio', name: o.key, value: String(i), checked: c.v === o.default, disabled: !!c.disabled }),
+      h('input', {
+        type: 'radio', name: o.key, value: String(i), disabled: !!c.disabled,
+        checked: keep && o.key in keep.opts ? c.v === keep.opts[o.key] : c.v === o.default,
+      }),
       h('span', {}, c.label, c.note ? h('small', {}, c.note) : null)))),
     o.help ? h('p', { class: 'hint' }, o.help) : null));
-  const start = h('button', { class: 'btn primary big' }, 'Start game');
+  const start = h('button', { class: 'btn primary big' }, tr(game, 'startGame', 'Start game'));
+  const form = h('form', {
+    class: 'panel setup',
+    onsubmit: (e) => {
+      e.preventDefault();
+      setName(nameIn.value);
+      const opts = picks();
+      create(game, start, game.prepare ? game.prepare(opts) : opts);
+    },
+  },
+  h('div', { class: 'field' }, h('label', { for: 'setupname' }, tr(game, 'yourName', 'Your name')), nameIn),
+  groups,
+  start);
+  const picks = () => {
+    const opts = {};
+    for (const o of options) {
+      const picked = form.querySelector(`input[name="${o.key}"]:checked`);
+      opts[o.key] = picked ? o.choices[Number(picked.value)].v : o.default;
+    }
+    return opts;
+  };
   mount(
-    h('section', { class: 'room' },
+    h('section', { class: 'room', lang: shownLang(game) },
       h('div', { class: 'room-top' },
-        h('a', { class: 'back', href: pageUrl() }, '← All games'),
-        h('h1', {}, h('span', { class: 'ico', 'aria-hidden': 'true' }, game.icon), ' ', game.name)),
-      h('form', {
-        class: 'panel setup',
-        onsubmit: (e) => {
-          e.preventDefault();
-          setName(nameIn.value);
-          const opts = {};
-          for (const o of game.options) {
-            const picked = e.currentTarget.querySelector(`input[name="${o.key}"]:checked`);
-            opts[o.key] = picked ? o.choices[Number(picked.value)].v : o.default;
-          }
-          create(game, start, game.prepare ? game.prepare(opts) : opts);
-        },
-      },
-      h('div', { class: 'field' }, h('label', { for: 'setupname' }, 'Your name'), nameIn),
-      groups,
-      start),
+        h('a', { class: 'back', href: pageUrl() }, tr(game, 'allGames', '← All games')),
+        h('h1', {}, h('span', { class: 'ico', 'aria-hidden': 'true' }, game.icon), ' ', tr(game, 'title', game.name)),
+        langSwitch(game, () => setup(game, { name: nameIn.value, opts: picks() }))),
+      form,
       h('details', { class: 'rules panel' },
-        h('summary', {}, 'How to play'),
+        h('summary', {}, tr(game, 'howToPlay', 'How to play')),
         h('ul', {}, game.rules.map((r) => h('li', {}, r))))),
   );
 }
@@ -249,6 +289,14 @@ async function openRoom(code) {
   const game = room && byId(room.game);
   if (!game) return problem(`Room ${code} wasn’t found`, 'Check the code and try again. Codes have 5 letters and numbers.');
   document.title = `${game.name} · Kalikkalam`;
+  if (game.load) {
+    try {
+      await game.load(roomOpts(game, movesOf(room)));
+    } catch (e) {
+      console.error(e);
+      return problem('Couldn’t load the game', 'Check your internet connection and reload the page.');
+    }
+  }
 
   // Who am I in this room?
   let id = sessionStorage.getItem('kk:id:' + code);
@@ -276,42 +324,53 @@ async function openRoom(code) {
   const copyLink = () => {
     if (!navigator.clipboard) return window.prompt('Copy this link:', link);
     navigator.clipboard.writeText(link).then(
-      () => toast('Link copied. Send it to your friend!'),
+      () => toast(tr(game, 'linkCopied', 'Link copied. Send it to your friend!')),
       () => window.prompt('Copy this link:', link),
     );
   };
 
-  const els = {
-    invite: h('div', { class: 'invite-slot' }),
-    players: h('div', { class: 'players' }),
-    status: h('p', { class: 'status', 'aria-live': 'polite' }),
-    board: h('div', { class: `board g-${game.id}` }),
-    actions: h('div', { class: 'actions' }),
-  };
-  mount(
-    modeBanner(),
-    h('section', { class: 'room' },
-      h('div', { class: 'room-top' },
-        h('a', { class: 'back', href: pageUrl() }, '← All games'),
-        h('h1', {}, h('span', { class: 'ico', 'aria-hidden': 'true' }, game.icon), ' ', game.name,
-          game.ml ? h('span', { class: 'ml', lang: 'ml' }, game.ml) : null),
-        isSolo ? null : h('button', { class: 'codepill', title: 'Copy the invite link', onclick: copyLink },
-          h('small', {}, 'Room'), h('b', {}, code), h('span', { 'aria-hidden': 'true' }, '⧉'))),
-      els.invite, els.players, els.status, els.board, els.actions,
-      h('details', { class: 'rules panel' },
-        h('summary', {}, 'How to play'),
-        h('ul', {}, game.rules.map((r) => h('li', {}, r))))),
-  );
-
+  let els;
   let current = room;
   let lastKey = null;
   let inviteMode = null;
+
+  // The page around the board. Drawn again when the player switches language.
+  function layout() {
+    els = {
+      invite: h('div', { class: 'invite-slot' }),
+      players: h('div', { class: 'players' }),
+      status: h('p', { class: 'status', 'aria-live': 'polite' }),
+      board: h('div', { class: `board g-${game.id}` }),
+      actions: h('div', { class: 'actions' }),
+    };
+    mount(
+      modeBanner(),
+      h('section', { class: 'room', lang: shownLang(game) },
+        h('div', { class: 'room-top' },
+          h('a', { class: 'back', href: pageUrl() }, tr(game, 'allGames', '← All games')),
+          h('h1', {}, h('span', { class: 'ico', 'aria-hidden': 'true' }, game.icon), ' ', tr(game, 'title', game.name),
+            game.ml ? h('span', { class: 'ml', lang: 'ml' }, game.ml) : null),
+          langSwitch(game, () => {
+            layout();
+            inviteMode = null;
+            lastKey = null;
+            update(current);
+          }),
+          isSolo ? null : h('button', { class: 'codepill', title: tr(game, 'copyTitle', 'Copy the invite link'), onclick: copyLink },
+            h('small', {}, tr(game, 'room', 'Room')), h('b', {}, code), h('span', { 'aria-hidden': 'true' }, '⧉'))),
+        els.invite, els.players, els.status, els.board, els.actions,
+        h('details', { class: 'rules panel' },
+          h('summary', {}, tr(game, 'howToPlay', 'How to play')),
+          h('ul', {}, game.rules.map((r) => h('li', {}, r))))),
+    );
+  }
+  layout();
 
   const send = (move) => {
     if (seat == null) return;
     net.push(code, { ...move, by: seat }).catch((e) => {
       console.error(e);
-      toast('That move didn’t send. Check your connection.');
+      toast(tr(game, 'moveFailed', 'That move didn’t send. Check your connection.'));
     });
   };
 
@@ -325,7 +384,7 @@ async function openRoom(code) {
       console.error(e);
     }
     if (!ok) {
-      toast('Someone else just took the second seat.');
+      toast(tr(game, 'seatTaken', 'Someone else just took the second seat.'));
       return;
     }
     seat = 1;
@@ -347,32 +406,33 @@ async function openRoom(code) {
     if (mode === 'share') {
       const wa = `https://wa.me/?text=${encodeURIComponent(`Play ${game.name} with me on Kalikkalam! ${link}`)}`;
       els.invite.replaceChildren(h('div', { class: 'panel invite' },
-        h('p', { class: 'lead' }, 'Send this code or link to your friend'),
+        h('p', { class: 'lead' }, tr(game, 'sendCode', 'Send this code or link to your friend')),
         h('div', { class: 'bigcode', 'aria-label': 'Room code ' + code.split('').join(' ') },
           [...code].map((ch) => h('span', {}, ch))),
         h('div', { class: 'row center' },
-          h('button', { class: 'btn primary', onclick: copyLink }, 'Copy link'),
+          h('button', { class: 'btn primary', onclick: copyLink }, tr(game, 'copyLink', 'Copy link')),
           navigator.share
             ? h('button', {
               class: 'btn',
               onclick: () => navigator.share({ title: 'Kalikkalam', text: `Play ${game.name} with me!`, url: link }).catch(() => {}),
-            }, 'Share…')
+            }, tr(game, 'share', 'Share…'))
             : null,
           h('a', { class: 'btn', href: wa, target: '_blank', rel: 'noopener' }, 'WhatsApp')),
         h('p', { class: 'hint' }, net.mode === 'local'
           ? 'Test mode: open this link in another tab of this browser to play the other side.'
-          : 'They can also type the code on the home page. The game starts as soon as they join.')));
+          : tr(game, 'shareHint', 'They can also type the code on the home page. The game starts as soon as they join.'))));
     } else if (mode === 'join') {
-      const nameIn = h('input', { id: 'joinname', maxlength: 20, placeholder: 'Your name', value: getName(), autocomplete: 'nickname' });
+      const nameIn = h('input', { id: 'joinname', maxlength: 20, placeholder: tr(game, 'yourName', 'Your name'), value: getName(), autocomplete: 'nickname' });
       els.invite.replaceChildren(h('form', {
         class: 'panel invite',
         onsubmit: (e) => { e.preventDefault(); join(nameIn.value); },
       },
-      h('p', { class: 'lead' }, h('b', {}, names[0]), ' invited you to play ', h('b', {}, game.name), '.'),
-      h('div', { class: 'row center' }, h('label', { class: 'sr', for: 'joinname' }, 'Your name'), nameIn,
-        h('button', { class: 'btn primary' }, 'Join game'))));
+      h('p', { class: 'lead' }, tr(game, 'invited', (who, what) => [h('b', {}, who), ' invited you to play ', h('b', {}, what), '.'],
+        names[0], tr(game, 'title', game.name))),
+      h('div', { class: 'row center' }, h('label', { class: 'sr', for: 'joinname' }, tr(game, 'yourName', 'Your name')), nameIn,
+        h('button', { class: 'btn primary' }, tr(game, 'joinGame', 'Join game')))));
     } else if (mode === 'watch') {
-      els.invite.replaceChildren(h('p', { class: 'panel invite hint' }, 'This room already has two players. You’re watching.'));
+      els.invite.replaceChildren(h('p', { class: 'panel invite hint' }, tr(game, 'watching', 'This room already has two players. You’re watching.')));
     } else {
       els.invite.replaceChildren();
     }
@@ -415,10 +475,10 @@ async function openRoom(code) {
       return h('div', { class: `chip p${i}${turn ? ' turn' : ''}${seat === i ? ' me' : ''}${pl ? '' : ' empty'}${off ? ' off' : ''}` },
         h('div', { class: 'chip-main' },
           h('span', { class: 'disc', 'aria-hidden': 'true' }),
-          h('span', { class: 'who' }, pl ? names[i] : 'Waiting…'),
-          seat === i ? h('span', { class: 'tagx' }, 'you') : null,
-          off ? h('span', { class: 'tagx' }, 'offline') : null,
-          solo ? null : h('span', { class: 'wins', title: 'Games won in this room' }, '🏆 ', String(v.wins[i]))),
+          h('span', { class: 'who' }, pl ? names[i] : tr(game, 'waitingChip', 'Waiting…')),
+          seat === i ? h('span', { class: 'tagx' }, tr(game, 'you', 'you')) : null,
+          off ? h('span', { class: 'tagx' }, tr(game, 'offline', 'offline')) : null,
+          solo ? null : h('span', { class: 'wins', title: tr(game, 'winsTitle', 'Games won in this room') }, '🏆 ', String(v.wins[i]))),
         roles[i] || scores[i] != null
           ? h('div', { class: 'chip-meta' }, roles[i] ? h('span', { class: 'role' }, roles[i]) : null,
             scores[i] != null ? h('span', { class: 'sc' }, scores[i]) : null)
@@ -431,18 +491,18 @@ async function openRoom(code) {
     // Status line
     let text;
     const note = game.note ? game.note(v.st, ctx) : null;
-    if (!ready) text = seat === 0 ? 'Waiting for your friend to join…' : 'Waiting for a second player…';
-    else if (st.over && solo) text = game.soloOver ? game.soloOver(v.st) : 'Well played!';
+    if (!ready) text = seat === 0 ? tr(game, 'waitFriend', 'Waiting for your friend to join…') : tr(game, 'waitSecond', 'Waiting for a second player…');
+    else if (st.over && solo) text = game.soloOver ? game.soloOver(v.st) : tr(game, 'wellPlayed', 'Well played!');
     else if (st.over) {
-      if (st.winner === 0 || st.winner === 1) text = seat === st.winner ? 'You win! 🎉' : `${names[st.winner]} wins!`;
-      else text = 'It’s a draw!';
+      if (st.winner === 0 || st.winner === 1) text = seat === st.winner ? tr(game, 'youWin', 'You win! 🎉') : tr(game, 'wins', (who) => `${who} wins!`, names[st.winner]);
+      else text = tr(game, 'draw', 'It’s a draw!');
       if (game.overNote) text += ' ' + game.overNote(v.st, ctx);
     } else if (note) text = note;
     else if (st.turn == null) text = '';
     else text = st.turn === seat ? 'Your turn' : `${names[st.turn]}’s turn`;
     if (ready && !solo && !st.over && seat != null) {
       const opp = players['p' + (1 - seat)];
-      if (net.mode !== 'local' && opp && opp.online === false) text += ` · ${names[1 - seat]} is offline`;
+      if (net.mode !== 'local' && opp && opp.online === false) text += tr(game, 'isOffline', (who) => ` · ${who} is offline`, names[1 - seat]);
     }
     els.status.textContent = text;
     els.status.className = 'status' + (st.over ? ' over' : canMove ? ' mine' : '');
@@ -451,7 +511,7 @@ async function openRoom(code) {
     els.actions.replaceChildren(...[
       st.over && seat != null ? h('button', { class: 'btn primary', onclick: () => send({ t: 'new' }) }, game.againLabel || 'Play again') : null,
       h('span', { class: 'round' }, `${game.roundWord || 'Round'} ${v.round + 1}`,
-        v.draws && !solo ? ` · ${v.draws} draw${v.draws > 1 ? 's' : ''}` : ''),
+        v.draws && !solo ? tr(game, 'draws', (n) => ` · ${n} draw${n > 1 ? 's' : ''}`, v.draws) : ''),
     ].filter(Boolean));
 
     // Board: only redraw when something in the game changed (live games redraw every update).
