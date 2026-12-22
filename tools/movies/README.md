@@ -10,7 +10,7 @@ The clue pattern is described at the top of `js/games/movies/ml.js`.
 
 ## Progress
 
-Rewritten in the new 10-clue English + Malayalam style: 2000 to 2017.
-Still to do: 2018 to 2026 (about 142 films), then Tamil later.
+Rewritten in the new 10-clue English + Malayalam style: 2000 to 2018.
+Still to do: 2019 to 2026 (about 127 films), then Tamil later.
 
 For each year: get facts from the film's English Wikipedia article, write a batch file of `F(...)` entries, merge it, run the check.
