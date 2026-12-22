@@ -28,7 +28,7 @@ export function seatOf(room, id, uid = null) {
 /**
  * Rebuild the game from the room's move list. Both players run the same
  * moves through the same rules, so they always see the same board.
- * `ended` lists every finished round: its winner (null for a draw), when it ended,
+ * `lastBy` is the seat that made the last move. `ended` lists every finished round: its winner (null for a draw), when it ended,
  * and the game's own summary of it (Guess the Movie: the points).
  */
 export function replay(game, room) {
@@ -39,6 +39,7 @@ export function replay(game, room) {
   let draws = 0;
   const wins = [0, 0];
   const ended = [];
+  let lastBy = null;
   let st = game.init(rngFor(room.seed, 0), 0, opts);
   for (const m of moves) {
     if (!m || typeof m !== 'object' || m.t === 'setup') continue;
@@ -61,6 +62,7 @@ export function replay(game, room) {
     if (!next) continue;
     st = next;
     applied++;
+    lastBy = m.by;
     const s = game.status(st);
     if (s.over) {
       const winner = s.winner === 0 || s.winner === 1 ? s.winner : null;
@@ -69,7 +71,7 @@ export function replay(game, room) {
       ended.push({ round, winner, at: Number(m.at) || 0, summary: game.summary ? game.summary(st) : null });
     }
   }
-  return { st, round, applied, wins, draws, opts, ended };
+  return { st, round, applied, wins, draws, opts, ended, lastBy };
 }
 
 /** Names for the two seats, with stand-ins for empty ones. */

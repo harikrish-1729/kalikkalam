@@ -22,6 +22,25 @@ It's a static website (plain HTML, CSS and JavaScript, no build step), so it can
 
 Every room keeps score across rounds, and the player who starts swaps each round. The rules for each game are under "How to play" on its page.
 
+## Themes
+
+The 🎨 button at the top of every page picks one of eight themes: Classic (the original Kerala look), Modern, Retro, Simple, Jazzy, Complex, Beautiful and Elegant. Each theme has its own colours, fonts and layout touches, and its own way of celebrating:
+
+| Theme | Win gift | Effects | Good-move cheer |
+|---|---|---|---|
+| Classic | 🏆 | gold confetti | "Superb!" |
+| Modern | 🏅 | burst of colourful shapes | "Big play" |
+| Retro | 👾 | pixel explosion, "HIGH SCORE!" | "COMBO x3" |
+| Simple | a tick | none | "Good move" |
+| Jazzy | 🥳 | party poppers, emoji and balloons | "🔥 x3 On fire!" |
+| Complex | 💠 | fireworks | "STREAK x3" |
+| Beautiful | 💐 | falling petals and hearts | "Wonderful!" |
+| Elegant | 🥂 | gold glitter, champagne toast | "Encore, ×3" |
+
+Winning a round opens a gift box with the theme's prize. Losing or drawing shows a short encouraging message that goes away by itself. Good moves get a cheer over the board, and several in a row show a streak. Good moves are a pair found, a box closed, a capture, seeds won, a small board won, a goat caught, a letter found or a film guessed. People watching a room don't get celebrations. Sounds are off until a player turns them on in the theme chooser. With "reduce motion" set on the device, the effects stay still.
+
+The choice is saved in the browser. For a signed-in player it is also saved in their account, so it follows them to other devices.
+
 ## Try it on your computer
 
 ```bash
@@ -51,7 +70,7 @@ Signing in is optional for players. A signed-in player can carry on an unfinishe
 
 1. In the Firebase console open **Build → Authentication** and click **Get started**.
 2. On the **Sign-in method** tab, add **Email/Password** (turn on the first switch only, not "Email link") and click **Save**.
-3. Publish the latest [`database.rules.json`](database.rules.json) again (Realtime Database → **Rules** → paste → **Publish**). It has the rules for players' own records.
+3. Publish the latest [`database.rules.json`](database.rules.json) again (Realtime Database → **Rules** → paste → **Publish**). It has the rules for players' own records and their chosen theme.
 
 Sign-in with Google is built but switched off. To offer it later: turn on **Google** on the same **Sign-in method** tab, add your site's domain (for example `harikrish-1729.github.io`) under **Authentication → Settings → Authorized domains**, and set `GOOGLE = true` at the top of [`js/me.js`](js/me.js). Google sign-in doesn't work inside the WhatsApp or Instagram in-app browsers; the sign-in page then tells players to open the site in Chrome or Safari, or to use email instead.
 
@@ -79,7 +98,12 @@ GitHub Pages is free for public repositories. A private repository needs a paid 
 
 ```
 index.html               page shell
-css/style.css            Kerala theme and the styles for each game
+css/style.css            Classic theme and the styles for each game (colours come from CSS variables)
+css/themes.css           the other seven themes
+css/fx.css               theme chooser, win gift, encouraging messages and cheers
+js/theme.js              theme list, saving the choice, and the theme chooser
+js/celebrate.js          each theme's celebrations and words
+js/sound.js              each theme's sounds (made in the browser, no sound files)
 js/app.js                home page, rooms, invites, scores
 js/rooms.js              reading a room: settings, seats, and the game rebuilt from its moves
 js/account.js            optional sign-in (Firebase Authentication; test-mode accounts in the browser)
@@ -99,6 +123,7 @@ Create `js/games/<name>.js` exporting an object with `id`, `name`, `icon`, `type
 - `apply(state, move, by)` returns the new state, or `null` if the move isn't allowed.
 - `status(state)` returns `{ over, winner, turn }`.
 - `render(el, state, ctx)` draws the board. Call `ctx.send(move)` to play a move.
+- Optional: `cheer(before, after, seat)` is called after a player's own move. It returns `'nice'` or `'great'` for a good move, `'miss'` for a wrong guess (this ends a streak), or `null`.
 
 Then add it to the list in `js/games/index.js`.
 

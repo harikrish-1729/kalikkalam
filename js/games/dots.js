@@ -62,6 +62,11 @@ export default {
     return { over: false, turn: s.turn, winner: null };
   },
 
+  cheer(a, b, seat) {
+    const d = b.pts[seat] - a.pts[seat];
+    return d >= 2 ? 'great' : d > 0 ? 'nice' : null;
+  },
+
   score(s) {
     return s.pts.map((n) => `${n} box${n === 1 ? '' : 'es'}`);
   },

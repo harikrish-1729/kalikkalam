@@ -8,7 +8,7 @@
 // Both give the same interface:
 //   mode, user ({ uid, name, email } or null),
 //   google() (not offered for now, see GOOGLE in me.js), signIn(email, password), signUp(name, email, password), reset(email), signOut(),
-//   saveRoom(code, { game, at }), rooms(), record(key, entry), games()
+//   saveRoom(code, { game, at }), rooms(), record(key, entry), games(), prefs(), savePrefs({ theme, sound })
 import { firebaseConfig } from './firebase-config.js';
 
 const ROOMS_SHOWN = 40; // newest rooms kept in the "Continue playing" list
@@ -71,6 +71,8 @@ async function firebaseAccount(config) {
     rooms: () => newest('rooms', ROOMS_SHOWN),
     record: (key, entry) => D.set(mine(`games/${key}`), entry),
     games: () => newest('games', GAMES_SHOWN),
+    prefs: async () => (await D.get(mine('prefs'))).val() || {},
+    savePrefs: (p) => D.update(mine('prefs'), p),
   });
   return api;
 }
@@ -148,6 +150,11 @@ function localAccount() {
       localStorage.setItem(keyFor('game', key), JSON.stringify(entry));
     },
     games: async () => scan('game').slice(0, GAMES_SHOWN),
+    prefs: async () => JSON.parse(localStorage.getItem(`kk:acct:${api.user.uid}:prefs`) || '{}'),
+    async savePrefs(p) {
+      const k = `kk:acct:${api.user.uid}:prefs`;
+      localStorage.setItem(k, JSON.stringify({ ...JSON.parse(localStorage.getItem(k) || '{}'), ...p }));
+    },
   };
   return api;
 }

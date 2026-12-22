@@ -101,6 +101,11 @@ export default {
     return { over: false, turn: s.turn, winner: null };
   },
 
+  cheer(a, b, seat) {
+    const d = b.stores[seat] - a.stores[seat];
+    return d >= 8 ? 'great' : d > 0 ? 'nice' : null;
+  },
+
   score(s) {
     return s.stores.map((n) => `${n} seeds`);
   },

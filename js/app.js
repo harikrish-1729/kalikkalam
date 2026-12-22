@@ -2,6 +2,8 @@ import { GAMES, byId } from './games/index.js';
 import { getNet } from './net/index.js';
 import { getAccount } from './account.js';
 import { loginPage, dashboard, fillContinue } from './me.js';
+import { initTheme, themeButton, colorWords } from './theme.js';
+import { celebrate, cheer, closeFx } from './celebrate.js';
 import { movesOf, roomOpts, seatOf, replay } from './rooms.js';
 import { h, toast } from './ui.js';
 
@@ -77,9 +79,10 @@ function afterLogin() {
 }
 const dashUrl = () => pageUrl(null, false, null, 'me');
 
-/** The header's corner: "Sign in", or the signed-in player's name, which opens their dashboard. */
+/** The header's corner: the theme button, then "Sign in" or the signed-in player's name (their dashboard). */
 function accountCorner() {
   const slot = document.querySelector('.top .tagline, .top .acct');
+  if (slot && !document.querySelector('.top .themebtn')) slot.before(themeButton());
   if (!slot || !account) return;
   const u = user();
   slot.replaceWith(u
@@ -335,6 +338,59 @@ async function openRoom(code) {
     keepRoom();
   }
 
+  // Celebrations: a gift for a win, a kind word after a loss or a draw, and cheers for good moves.
+  // Only for what happens while the page is open, never for games that ended before.
+  let seenEnded = null;
+  let before = null; // the game as it was at the last update
+  let run = 0; // good moves in a row
+  function react(v, st, names, solo) {
+    if (seenEnded == null) {
+      seenEnded = v.ended.length;
+      before = v;
+      return;
+    }
+    if (before.round !== v.round) closeFx(); // a new round started
+    // Only the player's own moves count. A run ends with a miss, or, in turn-based games, when the
+    // other player gets a turn (so pairs, boxes or letters found in one turn make a run).
+    if (seat != null && v.applied > before.applied && before.round === v.round) {
+      if (v.lastBy === seat) {
+        const level = game.cheer && !st.over ? game.cheer(before.st, v.st, seat) : null;
+        if (level === 'nice' || level === 'great') {
+          run++;
+          cheer(els.board, level, run);
+        } else if (level === 'miss') run = 0;
+      } else if (game.type === 'Turn-based') run = 0;
+    }
+    if (before.round !== v.round) run = 0;
+    if (v.ended.length > seenEnded) {
+      seenEnded = v.ended.length;
+      if (seat != null) showResult(v.ended[v.ended.length - 1], v, names, solo);
+    }
+    before = v;
+  }
+  function showResult(e, v, names, solo) {
+    const again = { onAgain: () => send({ t: 'new' }), againLabel: game.againLabel || 'Play again' };
+    if (solo) {
+      const sm = e.summary;
+      if (sm && sm.max) {
+        const sub = `${sm.pts[0]} of ${sm.max} points.`;
+        celebrate(sm.pts[0] / sm.max >= 0.6 ? 'win' : 'lose', { ...again, sub });
+      } else celebrate('win', again);
+      return;
+    }
+    const opp = names[1 - seat];
+    const score = e.summary && Array.isArray(e.summary.pts) ? ` ${e.summary.pts[seat]}–${e.summary.pts[1 - seat]}` : '';
+    if (e.winner == null) {
+      celebrate('draw', { ...again, sub: `You and ${opp} are evenly matched.` });
+    } else if (e.winner === seat) {
+      let streak = 0;
+      for (let i = v.ended.length - 1; i >= 0 && v.ended[i].winner === seat; i--) streak++;
+      celebrate('win', { ...again, sub: `You beat ${opp}${score ? `,${score}` : ''}.${streak >= 2 ? ` ${streak} wins in a row!` : ''}` });
+    } else {
+      celebrate('lose', { ...again, sub: `${opp} won this one${score ? `,${score}` : ''}.` });
+    }
+  }
+
   // Finished games go on the signed-in player's dashboard, once each.
   const recKey = 'kk:rec:' + uid;
   const recorded = new Set(uid ? JSON.parse(localStorage.getItem(recKey) || '[]') : []);
@@ -498,7 +554,9 @@ async function openRoom(code) {
     }
   }
 
+  let lastRoom = null;
   function update(r) {
+    lastRoom = r;
     if (!r) {
       els.status.textContent = tr(game, 'roomGone', 'This room is no longer available.');
       return;
@@ -525,9 +583,10 @@ async function openRoom(code) {
 
     renderInvite(players, names, solo);
     recordEnded(v, players, solo);
+    react(v, st, names, solo);
 
     // Player chips
-    const roles = (game.roles && game.roles(v.st)) || [];
+    const roles = ((game.roles && game.roles(v.st)) || []).map((r) => r && colorWords(r));
     const scores = (game.score && game.score(v.st)) || [];
     const chip = (i) => {
       const pl = players['p' + i];
@@ -584,6 +643,8 @@ async function openRoom(code) {
   }
 
   net.watch(code, update);
+  // A new theme renames the players' colours: draw the room again.
+  window.addEventListener('kk:theme', () => { if (lastRoom) update(lastRoom); });
 }
 
 // ---------- start ----------
@@ -605,6 +666,7 @@ function route() {
   else home();
 }
 accountCorner();
+initTheme(account);
 if (roomCode) openRoom(roomCode);
 else {
   route();

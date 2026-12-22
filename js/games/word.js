@@ -97,6 +97,13 @@ export default {
     return { over: false, turn: guesser, winner: null };
   },
 
+  cheer(a, b, seat) {
+    if (seat === b.setter || b.guessed.length <= a.guessed.length || !b.word) return null;
+    const l = b.guessed[b.guessed.length - 1];
+    const n = b.word.split('').filter((x) => x === l).length;
+    return n >= 2 ? 'great' : n === 1 ? 'nice' : 'miss';
+  },
+
   roles(s) {
     return [0, 1].map((i) => (i === s.setter ? 'Sets the word' : 'Guesses'));
   },

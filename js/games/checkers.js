@@ -113,6 +113,11 @@ export default {
     return ['Red pieces', 'Green pieces'];
   },
 
+  cheer(a, b, seat) {
+    const d = b.taken[seat] - a.taken[seat];
+    return d >= 2 ? 'great' : d > 0 ? 'nice' : null;
+  },
+
   score(s) {
     return s.taken.map((n) => `${n} captured`);
   },

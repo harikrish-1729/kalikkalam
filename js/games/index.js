@@ -9,6 +9,8 @@
 //   roles?(state), score?(state), note?(state, ctx), overNote?(state, ctx)
 //   summary?(state)        -> numbers kept on the dashboard when a game ends, e.g. { pts: [5, 3], max: 50 }
 //   progress?(state)       -> how far a game has got, for the "Continue playing" list, e.g. "Movie 3 of 10"
+//   cheer?(prev, next, seat) -> called after seat's own move: 'nice' or 'great' for a good one (a pair, a box, a capture),
+//                            'miss' for a wrong guess (ends a run of good moves), else null
 import memory from './memory.js';
 import word from './word.js';
 import tictactoe from './tictactoe.js';

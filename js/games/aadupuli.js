@@ -119,6 +119,9 @@ export default {
     return [0, 1].map((i) => (i === s.goatSeat ? 'Goats 🐐' : 'Tigers 🐯'));
   },
 
+  // The tiger player catching a goat
+  cheer: (a, b, seat) => (seat !== b.goatSeat && b.captured > a.captured ? 'nice' : null),
+
   score(s) {
     return [0, 1].map((i) => (i === s.goatSeat ? `${s.toPlace} to place` : `${s.captured} of ${TIGER_TARGET} caught`));
   },

@@ -695,6 +695,15 @@ export default {
   // For the dashboard: the points each player got, and the most anyone could get.
   summary: (s) => ({ pts: s.scores.slice(0, s.solo ? 1 : 2), max: maxScore(s) }),
   progress: (s) => `Movie ${Math.min(s.i + 1, s.n)} of ${s.n}`,
+  // Getting a film right (in the first two clues: great); a wrong typed guess ends a run.
+  cheer(a, b, seat) {
+    if (b.log.length > a.log.length) {
+      const e = b.log[b.log.length - 1];
+      return e.by === seat ? (e.clue <= 2 ? 'great' : 'nice') : null;
+    }
+    const g = b.guesses.length > a.guesses.length ? b.guesses[b.guesses.length - 1] : null;
+    return g && g.by === seat && g.g && !g.ok ? 'miss' : null;
+  },
   overNote: (s, ctx) => `${ctx.names[0]} ${s.scores[0]} – ${s.scores[1]} ${ctx.names[1]}.`,
   soloOver: (s) => {
     const t = T();

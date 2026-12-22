@@ -58,6 +58,8 @@ export default {
     return { over, turn: null, winner: a === b ? null : a > b ? 0 : 1 };
   },
 
+  cheer: (a, b, seat) => (b.pairs[seat] > a.pairs[seat] ? 'nice' : null),
+
   score(s) {
     return s.pairs.map((n) => `${n} pair${n === 1 ? '' : 's'}`);
   },

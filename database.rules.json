@@ -52,6 +52,11 @@
             ".validate": "$key.matches(/^[A-HJKMNP-Z2-9]{5}-[0-9]+$/) && newData.hasChildren(['game', 'result', 'at']) && newData.child('result').val().matches(/^(win|loss|draw|solo)$/)"
           }
         },
+        "prefs": {
+          "theme": { ".validate": "newData.isString() && newData.val().length <= 20" },
+          "sound": { ".validate": "newData.isBoolean()" },
+          "$other": { ".validate": false }
+        },
         "$other": {
           ".validate": false
         }

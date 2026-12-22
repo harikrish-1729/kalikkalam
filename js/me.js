@@ -3,6 +3,7 @@ import { GAMES, byId } from './games/index.js';
 import { authMessage } from './account.js';
 import { movesOf, roomOpts, seatOf, replay, namesOf } from './rooms.js';
 import { h, toast } from './ui.js';
+import { currentTheme, themeOf, openThemePicker } from './theme.js';
 
 // Sign-in with Google is off for now: players sign up with an email address and a password.
 // To offer it, turn on Google in Firebase (Authentication → Sign-in method), add the site's
@@ -263,6 +264,20 @@ const table = (head, rows, cls = '') => h('div', { class: 'dash-scroll' }, h('ta
   h('thead', {}, h('tr', {}, head.map((c, i) => h('th', { scope: 'col', class: i ? 'n' : '' }, c)))),
   h('tbody', {}, rows)));
 
+/** "Theme: Retro · Change", kept up to date when the player picks another. */
+function themeLine() {
+  const name = h('b', {}, themeOf(currentTheme()).name);
+  let shown = false;
+  const show = () => {
+    if (name.isConnected) shown = true;
+    else if (shown) return window.removeEventListener('kk:theme', show); // the dashboard was left
+    name.textContent = themeOf(currentTheme()).name;
+  };
+  window.addEventListener('kk:theme', show);
+  return h('p', { class: 'dash-pref' }, h('span', {}, 'Theme: ', name, ' (saved in your account)'),
+    h('button', { type: 'button', class: 'btn', onclick: () => openThemePicker() }, '🎨 Change theme'));
+}
+
 /** env: { net, account, mount, home, roomUrl, loginUrl } */
 export async function dashboard(env) {
   const { account } = env;
@@ -278,6 +293,7 @@ export async function dashboard(env) {
       h('a', { class: 'back', href: env.home }, '← All games'),
       h('h1', {}, 'Hello, ', account.user.name),
       h('button', { class: 'btn', onclick: () => signOut(env) }, 'Sign out')),
+    themeLine(),
     h('h2', { class: 'sec' }, 'Continue playing'),
     contBox,
     statsBox));

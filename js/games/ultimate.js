@@ -46,6 +46,11 @@ export default {
     return ['Plays ✕', 'Plays ◯'];
   },
 
+  cheer(a, b, seat) {
+    const won = (s) => s.small.filter((x) => x === seat).length;
+    return won(b) > won(a) ? 'great' : null;
+  },
+
   score(s) {
     return [0, 1].map((p) => {
       const n = s.small.filter((x) => x === p).length;
