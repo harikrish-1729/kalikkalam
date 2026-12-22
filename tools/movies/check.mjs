@@ -44,6 +44,7 @@ function checkData(code) {
       if (isNew) {
         if (c.length !== 3 || !mal || mal.length < 8) bad('missing Malayalam', m.id, en);
         else if (!/[\u0D00-\u0D7F]/.test(mal)) bad('Malayalam clue has no Malayalam', m.id, mal);
+        if (mal && /[\u0900-\u0CFF\u0D80-\u0DFF]/.test(mal)) bad('another Indic script in a Malayalam clue', m.id, mal);
       }
     }
   }
