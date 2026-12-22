@@ -16,7 +16,8 @@
         },
         "players": {
           "$p": {
-            ".write": "($p === 'p0' || $p === 'p1') && data.parent().parent().child('game').exists()"
+            ".write": "($p === 'p0' || $p === 'p1') && data.parent().parent().child('game').exists()",
+            ".validate": "!newData.child('uid').exists() || (auth != null && newData.child('uid').val() === auth.uid)"
           }
         },
         "moves": {
@@ -32,6 +33,27 @@
               ".validate": "newData.isNumber()"
             }
           }
+        }
+      }
+    },
+    "users": {
+      "$uid": {
+        ".read": "auth != null && auth.uid === $uid",
+        ".write": "auth != null && auth.uid === $uid",
+        "rooms": {
+          ".indexOn": ["at"],
+          "$code": {
+            ".validate": "$code.matches(/^[A-HJKMNP-Z2-9]{5}$/) && newData.hasChildren(['game', 'at'])"
+          }
+        },
+        "games": {
+          ".indexOn": ["at"],
+          "$key": {
+            ".validate": "$key.matches(/^[A-HJKMNP-Z2-9]{5}-[0-9]+$/) && newData.hasChildren(['game', 'result', 'at']) && newData.child('result').val().matches(/^(win|loss|draw|solo)$/)"
+          }
+        },
+        "$other": {
+          ".validate": false
         }
       }
     }

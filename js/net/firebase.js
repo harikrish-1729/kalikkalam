@@ -1,5 +1,5 @@
 // Online rooms backed by Firebase Realtime Database.
-import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js';
+import { firebaseApp } from './fb.js';
 import {
   getDatabase, ref, get, set, update, push, onValue, runTransaction, onDisconnect, serverTimestamp,
 } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js';
@@ -7,7 +7,7 @@ import {
 const clean = (v) => JSON.parse(JSON.stringify(v)); // Firebase rejects `undefined` values
 
 export function create(config) {
-  const app = initializeApp(config);
+  const app = firebaseApp(config);
   const db = getDatabase(app);
   let offset = 0;
   onValue(ref(db, '.info/serverTimeOffset'), (s) => { offset = s.val() || 0; });
@@ -64,8 +64,9 @@ export function create(config) {
       const online = ref(db, `rooms/${code}/players/${seatKey}/online`);
       onValue(ref(db, '.info/connected'), (s) => {
         if (s.val() !== true) return;
-        onDisconnect(online).set(false);
-        set(online, true);
+        // Refused only when this seat belongs to an account that isn't signed in here; play still works.
+        onDisconnect(online).set(false).catch(() => {});
+        set(online, true).catch(() => {});
       });
     },
   };

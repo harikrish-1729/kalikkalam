@@ -1,6 +1,8 @@
 import { GAMES, byId } from './games/index.js';
 import { getNet } from './net/index.js';
-import { rngFor } from './rng.js';
+import { getAccount } from './account.js';
+import { loginPage, dashboard, fillContinue } from './me.js';
+import { movesOf, roomOpts, seatOf, replay } from './rooms.js';
 import { h, toast } from './ui.js';
 
 const app = document.getElementById('app');
@@ -11,8 +13,16 @@ const soloRoom = params.get('solo') === '1';
 const mount = (...nodes) => app.replaceChildren(...nodes.filter(Boolean));
 
 let net;
+// The signed-in player, if any. Signing in is optional; if accounts can't load, the site works without them.
+let account;
 try {
-  net = await getNet(forceLocal || soloRoom);
+  [net, account] = await Promise.all([
+    getNet(forceLocal || soloRoom),
+    getAccount(forceLocal).catch((e) => {
+      console.warn('Accounts are unavailable', e);
+      return null;
+    }),
+  ]);
 } catch (e) {
   console.error(e);
   mount(h('div', { class: 'panel problem' },
@@ -20,11 +30,12 @@ try {
     h('p', {}, 'Check your internet connection and reload the page.')));
   throw e;
 }
+const user = () => (account && account.user) || null;
 
 // ---------- small helpers ----------
 const NAME_KEY = 'kk:name';
 // The name is kept per tab (so two test tabs can have different names) and remembered for next time.
-const getName = () => (sessionStorage.getItem(NAME_KEY) || localStorage.getItem(NAME_KEY) || '').trim();
+const getName = () => (sessionStorage.getItem(NAME_KEY) || localStorage.getItem(NAME_KEY) || user()?.name || '').trim();
 const setName = (n) => {
   const v = String(n).trim().slice(0, 20);
   sessionStorage.setItem(NAME_KEY, v);
@@ -34,15 +45,46 @@ const newId = () => Math.random().toString(36).slice(2, 10) + Date.now().toStrin
 const CODE_CHARS = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789'; // no I, L, O, 0, 1
 const genCode = () => Array.from({ length: 5 }, () => CODE_CHARS[Math.floor(Math.random() * CODE_CHARS.length)]).join('');
 
-function pageUrl(code, solo = false, play = null) {
+function pageUrl(code, solo = false, play = null, view = null) {
   const u = new URL(location.href);
   u.search = '';
   u.hash = '';
   if (code) u.searchParams.set('room', code);
   if (play) u.searchParams.set('play', play);
+  if (view) u.searchParams.set('view', view);
   if (solo) u.searchParams.set('solo', '1');
   if (forceLocal) u.searchParams.set('local', '1');
   return u.toString();
+}
+
+/** The sign-in page; afterwards the player comes back to `next` (this page's address by default). */
+function loginUrl(next = location.search) {
+  const u = new URL(pageUrl(null, false, null, 'login'));
+  const n = new URLSearchParams(next);
+  n.delete('local');
+  n.delete('next');
+  if (n.get('view') === 'login') n.delete('view');
+  if (n.toString()) u.searchParams.set('next', n.toString());
+  return u.toString();
+}
+/** Where to go after signing in: the page the player came from, on this site only. */
+function afterLogin() {
+  const n = new URLSearchParams(new URLSearchParams(location.search).get('next') || '');
+  const u = new URL(pageUrl());
+  for (const [k, v] of n) if (['room', 'play', 'view', 'solo'].includes(k)) u.searchParams.set(k, v);
+  if (u.searchParams.get('view') === 'login') u.searchParams.delete('view');
+  return u.toString();
+}
+const dashUrl = () => pageUrl(null, false, null, 'me');
+
+/** The header's corner: "Sign in", or the signed-in player's name, which opens their dashboard. */
+function accountCorner() {
+  const slot = document.querySelector('.top .tagline, .top .acct');
+  if (!slot || !account) return;
+  const u = user();
+  slot.replaceWith(u
+    ? h('a', { class: 'acct', href: dashUrl(), title: 'My games and scores' }, h('span', { class: 'acct-ico', 'aria-hidden': 'true' }, '👤'), h('span', { class: 'acct-name' }, u.name))
+    : h('a', { class: 'acct', href: loginUrl() }, 'Sign in'));
 }
 
 /**
@@ -71,32 +113,12 @@ function langSwitch(game, onChange) {
 }
 const shownLang = (game) => (game.display ? game.display.get() : null);
 
-const movesOf = (room) => {
-  const all = (room && room.moves) || {};
-  return Object.keys(all).sort().map((k) => all[k]);
-};
-
-/** A game's settings: its defaults, overridden by the room's first "setup" move. */
-function roomOpts(game, moves) {
-  const opts = {};
-  for (const o of game.options || []) opts[o.key] = o.default;
-  const setup = moves.find((m) => m && m.t === 'setup' && m.by === 0);
-  return { ...opts, ...((setup && setup.opts) || {}) };
-}
-
-function seatOf(room, id) {
-  if (!id || !room || !room.players) return null;
-  if (room.players.p0 && room.players.p0.id === id) return 0;
-  if (room.players.p1 && room.players.p1.id === id) return 1;
-  return null;
-}
-
 function modeBanner() {
   if (net.mode !== 'local' || soloRoom) return null;
   return h('div', { class: 'banner' },
     h('b', {}, 'Test mode. '),
-    'Online play isn’t switched on yet, so rooms only work inside this browser. Open a room link in a second tab to play both sides. ',
-    'To play with friends over the internet, add your Firebase settings (see README.md).');
+    'Rooms only work inside this browser: open a room link in a second tab to play both sides.',
+    forceLocal ? ' Remove ?local=1 from the address to play online.' : ' To play with friends over the internet, add your Firebase settings (see README.md).');
 }
 
 function problem(title, text) {
@@ -105,48 +127,6 @@ function problem(title, text) {
     h('h2', {}, title),
     h('p', {}, text),
     h('a', { class: 'btn primary', href: pageUrl() }, 'Back to all games')));
-}
-
-/**
- * Rebuild the game from the room's move list. Both players run the same
- * moves through the same rules, so they always see the same board.
- */
-function replay(game, room) {
-  const moves = movesOf(room);
-  const opts = roomOpts(game, moves);
-  let round = 0;
-  let applied = 0;
-  let draws = 0;
-  const wins = [0, 0];
-  let st = game.init(rngFor(room.seed, 0), 0, opts);
-  for (const m of moves) {
-    if (!m || typeof m !== 'object' || m.t === 'setup') continue;
-    if (m.t === 'new') {
-      if (game.status(st).over) {
-        round++;
-        applied++;
-        st = game.init(rngFor(room.seed, round), round % 2, opts, st);
-      }
-      continue;
-    }
-    if (m.by !== 0 && m.by !== 1) continue;
-    if (game.status(st).over) continue;
-    let next = null;
-    try {
-      next = game.apply(structuredClone(st), m, m.by);
-    } catch (e) {
-      console.warn('Ignoring a move that could not be applied', m, e);
-    }
-    if (!next) continue;
-    st = next;
-    applied++;
-    const s = game.status(st);
-    if (s.over) {
-      if (s.winner === 0 || s.winner === 1) wins[s.winner]++;
-      else draws++;
-    }
-  }
-  return { st, round, applied, wins, draws, opts };
 }
 
 // ---------- home page ----------
@@ -180,11 +160,23 @@ function home() {
   h('span', { class: 'gblurb' }, g.blurb),
   h('span', { class: 'gtag' }, g.type));
 
+  let cont = null;
+  if (user()) {
+    const box = h('div', { class: 'cont-slot' });
+    cont = h('section', { class: 'home-cont', hidden: true },
+      h('h2', { class: 'sec' }, 'Continue playing', h('a', { class: 'sec-link', href: dashUrl() }, 'My scores →')),
+      box);
+    fillContinue(box, { net, account, roomUrl: (c) => pageUrl(c) }, 4).then((n) => { if (n) cont.hidden = false; });
+  }
   mount(
     modeBanner(),
     h('section', { class: 'hero' },
       h('h1', {}, 'Play together, ', h('em', {}, 'anywhere')),
-      h('p', {}, 'Pick a game and send the room code to a friend. You each play on your own phone or computer.')),
+      h('p', {}, 'Pick a game and send the room code to a friend. You each play on your own phone or computer.'),
+      account && !user()
+        ? h('p', { class: 'hero-acct' }, h('a', { href: loginUrl() }, 'Sign in'), ' to carry on a game on any device and see your wins and losses.')
+        : null),
+    cont,
     h('section', { class: 'panel start' },
       h('div', { class: 'field' }, h('label', { for: 'name' }, 'Your name'), nameIn),
       h('form', { class: 'field', onsubmit: join },
@@ -254,19 +246,25 @@ function setup(game, keep = null) {
 async function create(game, btn, opts = null) {
   btn.disabled = true;
   btn.classList.add('busy');
-  const id = newId();
+  const u = user();
+  const id = u ? u.uid : newId();
   const seed = Math.floor(Math.random() * 2 ** 31);
   const solo = !!opts && opts.mode === 'solo';
+  // A guest's solo game stays in this browser. A signed-in player's goes online, so any device can carry on.
+  const local = solo && !u;
   try {
-    const target = solo ? (await import('./net/local.js')).create() : net;
+    const target = local ? (await import('./net/local.js')).create() : net;
     for (let i = 0; i < 8; i++) {
       const code = genCode();
-      const ok = await target.createRoom(code, game.id, { seed, p0: { id, name: getName() || 'Player 1', online: true } });
+      const p0 = { id, name: getName() || 'Player 1', online: true };
+      if (u) p0.uid = u.uid;
+      const ok = await target.createRoom(code, game.id, { seed, p0 });
       if (ok) {
         if (opts) await target.push(code, { t: 'setup', by: 0, opts });
+        if (u) await account.saveRoom(code, { game: game.id, at: Date.now() }).catch((e) => console.warn(e));
         sessionStorage.setItem('kk:id:' + code, id);
         localStorage.setItem('kk:id:' + code, id);
-        location.href = pageUrl(code, solo);
+        location.href = pageUrl(code, local);
         return;
       }
     }
@@ -302,8 +300,14 @@ async function openRoom(code) {
   }
 
   // Who am I in this room?
+  const uid = user() ? user().uid : null;
   let id = sessionStorage.getItem('kk:id:' + code);
   let seat = seatOf(room, id);
+  if (seat == null && uid) {
+    // Signed in: your seat follows you to any device.
+    seat = seatOf(room, null, uid);
+    if (seat != null) id = room.players['p' + seat].id;
+  }
   if (seat == null && (net.mode !== 'local' || soloRoom)) {
     // Re-opened the link after closing the tab: take back your seat if it's empty.
     // A single-player room lives only in this browser, so it's always yours to take back.
@@ -318,9 +322,57 @@ async function openRoom(code) {
     sessionStorage.setItem('kk:id:' + code, id);
     localStorage.setItem('kk:id:' + code, id);
   };
+  // A signed-in player's room goes on their "Continue playing" list, and their seat is tied to their account.
+  const keepRoom = () => {
+    if (!uid || seat == null || soloRoom) return;
+    account.saveRoom(code, { game: game.id, at: Date.now() }).catch((e) => console.warn(e));
+    const mine = room.players && room.players['p' + seat];
+    if (mine && !mine.uid) net.claimSeat(code, 'p' + seat, { id, uid }).catch((e) => console.warn(e));
+  };
   if (seat != null) {
     remember();
     net.presence(code, 'p' + seat);
+    keepRoom();
+  }
+
+  // Finished games go on the signed-in player's dashboard, once each.
+  const recKey = 'kk:rec:' + uid;
+  const recorded = new Set(uid ? JSON.parse(localStorage.getItem(recKey) || '[]') : []);
+  const saveRecorded = () => {
+    try {
+      localStorage.setItem(recKey, JSON.stringify([...recorded].slice(-3000)));
+    } catch {
+      // Storage full or off: the dashboard simply gets the same result again next time.
+    }
+  };
+  function recordEnded(v, players, solo) {
+    if (!uid || seat == null) return;
+    let added = false;
+    for (const e of v.ended) {
+      const key = `${code}-${e.round}`;
+      if (recorded.has(key)) continue;
+      recorded.add(key);
+      added = true;
+      const opp = solo ? null : players['p' + (1 - seat)];
+      const entry = {
+        game: game.id,
+        at: e.at || Date.now(),
+        result: solo ? 'solo' : e.winner == null ? 'draw' : e.winner === seat ? 'win' : 'loss',
+        opp: opp ? String(opp.name || 'Player').slice(0, 20) : null,
+        oppUid: (opp && opp.uid) || null,
+      };
+      if (e.summary && Array.isArray(e.summary.pts)) {
+        entry.mine = e.summary.pts[solo ? 0 : seat] || 0;
+        if (!solo) entry.theirs = e.summary.pts[1 - seat] || 0;
+        entry.max = e.summary.max || 0;
+      }
+      account.record(key, entry).catch((err) => {
+        console.warn('Couldn’t save the result', err);
+        recorded.delete(key);
+        saveRecorded();
+      });
+    }
+    if (added) saveRecorded();
   }
 
   const link = pageUrl(code, soloRoom);
@@ -380,10 +432,12 @@ async function openRoom(code) {
 
   async function join(name) {
     setName(name);
-    id = id || newId();
+    id = uid || id || newId();
     let ok = false;
     try {
-      ok = await net.claimSeat(code, 'p1', { id, name: name.trim() || 'Player 2', online: true });
+      const me = { id, name: name.trim() || 'Player 2', online: true };
+      if (uid) me.uid = uid;
+      ok = await net.claimSeat(code, 'p1', me);
     } catch (e) {
       console.error(e);
     }
@@ -394,6 +448,7 @@ async function openRoom(code) {
     seat = 1;
     remember();
     net.presence(code, 'p1');
+    keepRoom();
     lastKey = null;
     update(current);
   }
@@ -469,6 +524,7 @@ async function openRoom(code) {
     };
 
     renderInvite(players, names, solo);
+    recordEnded(v, players, solo);
 
     // Player chips
     const roles = (game.roles && game.roles(v.st)) || [];
@@ -534,10 +590,21 @@ async function openRoom(code) {
 const roomCode = (params.get('room') || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
 // Without a room: the list of games, or a game's settings screen (?play=movies).
 function route() {
-  const game = byId(new URLSearchParams(location.search).get('play') || '');
-  if (game && game.options) setup(game);
+  const q = new URLSearchParams(location.search);
+  const view = q.get('view');
+  const game = byId(q.get('play') || '');
+  const env = {
+    net, account, mount, setName,
+    home: pageUrl(), dashUrl: dashUrl(), loginUrl: loginUrl(),
+    roomUrl: (c) => pageUrl(c),
+    done: () => { location.href = afterLogin(); },
+  };
+  if (view === 'login' && account) loginPage(env);
+  else if (view === 'me' && account) dashboard(env);
+  else if (game && game.options) setup(game);
   else home();
 }
+accountCorner();
 if (roomCode) openRoom(roomCode);
 else {
   route();

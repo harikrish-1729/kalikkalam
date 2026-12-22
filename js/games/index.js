@@ -7,6 +7,8 @@
 //   status(state)          -> { over, winner: 0 | 1 | null, turn: 0 | 1 | null }
 //   render(el, state, ctx) -> draws the board into `el`; ctx.send(move) plays a move
 //   roles?(state), score?(state), note?(state, ctx), overNote?(state, ctx)
+//   summary?(state)        -> numbers kept on the dashboard when a game ends, e.g. { pts: [5, 3], max: 50 }
+//   progress?(state)       -> how far a game has got, for the "Continue playing" list, e.g. "Movie 3 of 10"
 import memory from './memory.js';
 import word from './word.js';
 import tictactoe from './tictactoe.js';

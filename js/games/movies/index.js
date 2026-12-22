@@ -692,6 +692,9 @@ export default {
   prepare,
   init, apply, status, render, note,
   score: (s) => (s.solo ? [T().pts(s.scores[0])] : s.scores.map((x) => T().pts(x))),
+  // For the dashboard: the points each player got, and the most anyone could get.
+  summary: (s) => ({ pts: s.scores.slice(0, s.solo ? 1 : 2), max: maxScore(s) }),
+  progress: (s) => `Movie ${Math.min(s.i + 1, s.n)} of ${s.n}`,
   overNote: (s, ctx) => `${ctx.names[0]} ${s.scores[0]} – ${s.scores[1]} ${ctx.names[1]}.`,
   soloOver: (s) => {
     const t = T();

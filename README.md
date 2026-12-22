@@ -43,7 +43,19 @@ Once Firebase is set up, add `?local=1` to the address (<http://localhost:8000/?
 6. Firebase shows a `firebaseConfig` block. Copy its values into [`js/firebase-config.js`](js/firebase-config.js). Make sure `databaseURL` is filled in. If it's missing, copy it from the top of the Realtime Database page; it looks like `https://<project>-default-rtdb.<region>.firebasedatabase.app`.
 7. Reload the site. The yellow "Test mode" banner disappears, and rooms now work across devices.
 
-The values in `firebase-config.js` are meant to be public: they identify your project, and the database rules decide what can be read or written. The rules only allow access to game rooms, and moves can be added but never changed.
+The values in `firebase-config.js` are meant to be public: they identify your project, and the database rules decide what can be read or written. The rules only allow access to game rooms, and moves can be added but never changed. Each signed-in player's own records (their game list and scores) can only be read and written by that player.
+
+### Switch on sign-in (optional, about 3 minutes)
+
+Signing in is optional for players. A signed-in player can carry on an unfinished game from any phone or computer, and gets a dashboard of games played, won, lost and drawn against each friend. Until sign-in is switched on, the **Sign in** page shows "This way of signing in isn't switched on yet".
+
+1. In the Firebase console open **Build → Authentication** and click **Get started**.
+2. On the **Sign-in method** tab, add **Email/Password** (turn on the first switch only, not "Email link") and click **Save**.
+3. Add **Google**: turn it on, pick a support email, and click **Save**.
+4. Open the **Settings** tab → **Authorized domains** → **Add domain**, and add your site's domain, for example `harikrish-1729.github.io`. (`localhost` is already there.)
+5. Publish the latest [`database.rules.json`](database.rules.json) again (Realtime Database → **Rules** → paste → **Publish**). It has the rules for players' own records.
+
+Google sign-in doesn't work inside the WhatsApp or Instagram in-app browsers; the sign-in page tells players to open the site in Chrome or Safari, or to use email instead.
 
 The free Spark plan is plenty for this site (it allows 100 players connected at once and 1 GB of stored data).
 
@@ -61,8 +73,9 @@ GitHub Pages is free for public repositories. A private repository needs a paid 
 - Starting a game creates a room in the database with a random 5-character code (letters and digits that can't be confused, such as no `O`/`0` or `I`/`1`).
 - Each move is added to the room's move list. Both browsers replay the same moves through the same rules (`js/games/*.js`), so both players always see the same board. Card shuffles use a shared random seed.
 - Vadamvali, the real-time game, also shares each player's tap count live. The first player's browser decides the winner and records it, so both screens agree.
-- If you close the tab and open the room link again on the same device, you get your seat back.
-- Games with options (Guess the Movie) show a setup screen first. The choices are saved as the room's first move. A single-player game stays in your browser and never touches the database.
+- If you close the tab and open the room link again on the same device, you get your seat back. A signed-in player gets their seat back on any device, and finds the game under **Continue playing** on the home page.
+- Games with options (Guess the Movie) show a setup screen first. The choices are saved as the room's first move. A guest's single-player game stays in their browser and never touches the database; a signed-in player's is saved online so it can be carried on anywhere.
+- When a game ends, each signed-in player's browser saves the result (won, lost, drawn, or the points in a solo quiz) under their own account. The dashboard (the name in the top corner) adds these up per friend and per game.
 
 ## Project layout
 
@@ -70,6 +83,9 @@ GitHub Pages is free for public repositories. A private repository needs a paid 
 index.html               page shell
 css/style.css            Kerala theme and the styles for each game
 js/app.js                home page, rooms, invites, scores
+js/rooms.js              reading a room: settings, seats, and the game rebuilt from its moves
+js/account.js            optional sign-in (Firebase Authentication; test-mode accounts in the browser)
+js/me.js                 sign-in page, dashboard, and the "Continue playing" list
 js/firebase-config.js    your Firebase settings (empty = test mode)
 js/net/                  firebase.js (online) and local.js (test mode and single-player games)
 js/games/                one file per game, listed in js/games/index.js
