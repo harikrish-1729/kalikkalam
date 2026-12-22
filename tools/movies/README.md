@@ -1,6 +1,6 @@
 # Guess the Movie: clue rewrite helpers
 
-Work branch `movies-clue-rewrite`. Not for `main` until every Malayalam film is rewritten and the owner approves.
+Work branch `movies-clue-rewrite`. Rewritten years are merged into `main` (which publishes the site) when the owner asks.
 
 - `node tools/movies/check.mjs`: checks the film data and plays thousands of test games. It must print "all good".
 - `python3 tools/movies/merge.py BATCH.js`: swaps each `F(...)` entry in BATCH.js for the old `M(...)` entry with the same id in `js/games/movies/ml.js`, keeping old alternative spellings.
