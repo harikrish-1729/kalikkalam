@@ -7,7 +7,7 @@
 //
 // Both give the same interface:
 //   mode, user ({ uid, name, email } or null),
-//   google(), signIn(email, password), signUp(name, email, password), reset(email), signOut(),
+//   google() (not offered for now, see GOOGLE in me.js), signIn(email, password), signUp(name, email, password), reset(email), signOut(),
 //   saveRoom(code, { game, at }), rooms(), record(key, entry), games()
 import { firebaseConfig } from './firebase-config.js';
 
@@ -155,7 +155,6 @@ function localAccount() {
 /** A sign-in error in plain words. Returns '' when there is nothing to say (the player closed the window). */
 export function authMessage(e) {
   const code = (e && e.code) || '';
-  const inApp = /FBAN|FBAV|Instagram|WhatsApp|Line\//i.test(navigator.userAgent);
   switch (code) {
     case 'auth/popup-closed-by-user':
     case 'auth/cancelled-popup-request':
@@ -178,6 +177,9 @@ export function authMessage(e) {
       return 'Couldn’t reach the server. Check your internet connection.';
     case 'auth/popup-blocked':
       return 'Your browser blocked the sign-in window. Allow pop-ups for this site, or use email.';
+    case 'auth/operation-not-supported-in-this-environment':
+    case 'auth/web-storage-unsupported':
+      return 'Google sign-in doesn’t work in this browser (for example inside WhatsApp or Instagram). Open this page in Chrome or Safari, or use email.';
     case 'auth/operation-not-allowed':
     case 'auth/configuration-not-found':
       return 'This way of signing in isn’t switched on yet. Ask the site owner.';
@@ -186,7 +188,6 @@ export function authMessage(e) {
     case 'auth/test-mode-google':
       return 'Google sign-in works on the live site. In test mode, use email and password.';
     default:
-      if (inApp) return 'Google sign-in doesn’t work inside WhatsApp or Instagram. Open this page in Chrome or Safari, or use email.';
       return 'Couldn’t sign in. Please try again.';
   }
 }

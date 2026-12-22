@@ -45,17 +45,15 @@ Once Firebase is set up, add `?local=1` to the address (<http://localhost:8000/?
 
 The values in `firebase-config.js` are meant to be public: they identify your project, and the database rules decide what can be read or written. The rules only allow access to game rooms, and moves can be added but never changed. Each signed-in player's own records (their game list and scores) can only be read and written by that player.
 
-### Switch on sign-in (optional, about 3 minutes)
+### Switch on sign-in (optional, about 2 minutes)
 
-Signing in is optional for players. A signed-in player can carry on an unfinished game from any phone or computer, and gets a dashboard of games played, won, lost and drawn against each friend. Until sign-in is switched on, the **Sign in** page shows "This way of signing in isn't switched on yet".
+Signing in is optional for players. A signed-in player can carry on an unfinished game from any phone or computer, and gets a dashboard of games played, won, lost and drawn against each friend. Players sign up with an email address and a password. Until sign-in is switched on, the **Sign in** page shows "This way of signing in isn't switched on yet".
 
 1. In the Firebase console open **Build → Authentication** and click **Get started**.
 2. On the **Sign-in method** tab, add **Email/Password** (turn on the first switch only, not "Email link") and click **Save**.
-3. Add **Google**: turn it on, pick a support email, and click **Save**.
-4. Open the **Settings** tab → **Authorized domains** → **Add domain**, and add your site's domain, for example `harikrish-1729.github.io`. (`localhost` is already there.)
-5. Publish the latest [`database.rules.json`](database.rules.json) again (Realtime Database → **Rules** → paste → **Publish**). It has the rules for players' own records.
+3. Publish the latest [`database.rules.json`](database.rules.json) again (Realtime Database → **Rules** → paste → **Publish**). It has the rules for players' own records.
 
-Google sign-in doesn't work inside the WhatsApp or Instagram in-app browsers; the sign-in page tells players to open the site in Chrome or Safari, or to use email instead.
+Sign-in with Google is built but switched off. To offer it later: turn on **Google** on the same **Sign-in method** tab, add your site's domain (for example `harikrish-1729.github.io`) under **Authentication → Settings → Authorized domains**, and set `GOOGLE = true` at the top of [`js/me.js`](js/me.js). Google sign-in doesn't work inside the WhatsApp or Instagram in-app browsers; the sign-in page then tells players to open the site in Chrome or Safari, or to use email instead.
 
 The free Spark plan is plenty for this site (it allows 100 players connected at once and 1 GB of stored data).
 

@@ -4,6 +4,11 @@ import { authMessage } from './account.js';
 import { movesOf, roomOpts, seatOf, replay, namesOf } from './rooms.js';
 import { h, toast } from './ui.js';
 
+// Sign-in with Google is off for now: players sign up with an email address and a password.
+// To offer it, turn on Google in Firebase (Authentication → Sign-in method), add the site's
+// domain under Authentication → Settings → Authorized domains, and set this to true.
+const GOOGLE = false;
+
 const GOOGLE_G = () => {
   const ns = 'http://www.w3.org/2000/svg';
   const s = document.createElementNS(ns, 'svg');
@@ -54,7 +59,7 @@ export function loginPage(env) {
   const tabUp = h('button', { type: 'button', role: 'tab', onclick: () => setMode('up') }, 'Create account');
 
   const busy = (on) => {
-    for (const b of [submit, gbtn, tabIn, tabUp]) b.disabled = on;
+    for (const b of [submit, gbtn, tabIn, tabUp]) if (b) b.disabled = on;
   };
   const setMode = (m) => {
     mode = m;
@@ -77,7 +82,7 @@ export function loginPage(env) {
     busy(false);
   };
 
-  const gbtn = h('button', {
+  const gbtn = !GOOGLE ? null : h('button', {
     type: 'button',
     class: 'btn gbtn',
     onclick: async () => {
@@ -134,14 +139,15 @@ export function loginPage(env) {
   submit,
   forgot);
 
+  // Google sign-in is blocked inside the WhatsApp and Instagram in-app browsers.
   const inApp = /FBAN|FBAV|Instagram|WhatsApp|Line\//i.test(navigator.userAgent);
   env.mount(h('section', { class: 'panel auth' },
     h('h1', {}, 'Sign in'),
     h('p', { class: 'hint' }, 'Signing in keeps your games and scores, so you can carry on a game from any phone or computer. You can still play without it.'),
     account.mode === 'local' ? h('p', { class: 'banner' }, h('b', {}, 'Test mode. '), 'Accounts are kept in this browser only.') : null,
-    inApp ? h('p', { class: 'banner' }, 'Google sign-in doesn’t work inside WhatsApp or Instagram. Open this page in Chrome or Safari, or use email below.') : null,
+    GOOGLE && inApp ? h('p', { class: 'banner' }, 'Google sign-in doesn’t work inside WhatsApp or Instagram. Open this page in Chrome or Safari, or use email below.') : null,
     gbtn,
-    h('p', { class: 'auth-or' }, h('span', {}, 'or with email')),
+    GOOGLE ? h('p', { class: 'auth-or' }, h('span', {}, 'or with email')) : null,
     h('div', { class: 'tabs', role: 'tablist' }, tabIn, tabUp),
     form,
     h('p', {}, h('a', { class: 'back', href: env.home }, '← Back to the games'))));
