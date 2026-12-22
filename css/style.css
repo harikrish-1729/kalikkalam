@@ -33,6 +33,7 @@ body {
   font: 17px/1.45 system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
 }
 .ml { font-family: Manjari, 'Noto Sans Malayalam', sans-serif; }
+.ta { font-family: 'Noto Sans Tamil', 'Tamil Sangam MN', sans-serif; }
 .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
 
 /* ---------- header and layout ---------- */
@@ -661,7 +662,7 @@ input:focus { outline: 2px solid var(--gold); outline-offset: 1px; border-color:
 .mv { width: min(680px, 100%); margin: 0 auto; display: grid; gap: 14px; }
 .mv-top { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .mv-lang { font-weight: 700; }
-.mv-lang .ml { color: var(--leaf); font-weight: 700; }
+.mv-lang .native { color: var(--leaf); font-weight: 700; }
 .mv-count { margin-left: auto; color: var(--muted); font-weight: 600; font-size: .95rem; }
 .mv-tier { font-size: .78rem; font-weight: 800; text-transform: uppercase; letter-spacing: .06em; padding: 3px 10px; border-radius: 99px; }
 .mv-tier.t1 { background: var(--p1-soft); color: var(--leaf-d); }

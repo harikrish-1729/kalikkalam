@@ -8,7 +8,7 @@ It's a static website (plain HTML, CSS and JavaScript, no build step), so it can
 
 | Game | Type |
 | --- | --- |
-| Guess the Movie: five clues per film, hardest first. Malayalam films from 2000 on, getting harder as you go | Quiz, 1 or 2 players |
+| Guess the Movie: five clues per film, hardest first. Malayalam and Tamil films from 2000 on, getting harder as you go | Quiz, 1 or 2 players |
 | Memory Match: flip cards to find pairs (with Malayalam names on the cards) | Turn-based |
 | Word Guess: one sets a secret word, the other guesses before the lamp goes out | Turn-based |
 | Tic-Tac-Toe | Turn-based |
@@ -72,7 +72,7 @@ js/app.js                home page, rooms, invites, scores
 js/firebase-config.js    your Firebase settings (empty = test mode)
 js/net/                  firebase.js (online) and local.js (test mode)
 js/games/                one file per game, listed in js/games/index.js
-js/games/movies/         Guess the Movie: the game (index.js) and the Malayalam films (ml.js)
+js/games/movies/         Guess the Movie: the game (index.js), the Malayalam films (ml.js) and the Tamil films (ta.js)
 database.rules.json      Firebase security rules
 ```
 

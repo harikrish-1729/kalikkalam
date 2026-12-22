@@ -3,9 +3,11 @@
 import { h, toast } from '../../ui.js';
 import { shuffle } from '../../rng.js';
 import ml, { OTHER_TITLES as mlOther } from './ml.js';
+import ta, { OTHER_TITLES as taOther } from './ta.js';
 
 export const LANGS = {
   ml: { name: 'Malayalam', native: 'മലയാളം', movies: ml, other: mlOther },
+  ta: { name: 'Tamil', native: 'தமிழ்', movies: ta, other: taOther },
 };
 
 const CLUES = 5;
@@ -296,7 +298,7 @@ function render(el, s, ctx) {
 
   // Header: language, difficulty, which film
   ui.top.replaceChildren(
-    h('span', { class: 'mv-lang' }, lang.name, ' ', h('span', { class: 'ml', lang: 'ml' }, lang.native)),
+    h('span', { class: 'mv-lang' }, lang.name, ' ', h('span', { class: `native ${LANGS[s.lang] ? s.lang : 'ml'}`, lang: LANGS[s.lang] ? s.lang : 'ml' }, lang.native)),
     h('span', { class: `mv-tier t${m.tier}` }, TIER[m.tier]),
     h('span', { class: 'mv-count' }, `Movie ${s.i + 1} of ${s.n}`));
 
@@ -423,7 +425,7 @@ export default {
       key: 'lang', label: 'Language', default: 'ml',
       choices: [
         { v: 'ml', label: 'Malayalam', note: 'Films from 2000 on' },
-        { v: 'ta', label: 'Tamil', note: 'Coming soon', disabled: true },
+        { v: 'ta', label: 'Tamil', note: 'Films from 2000 on' },
         { v: 'hi', label: 'Hindi', note: 'Coming soon', disabled: true },
         { v: 'te', label: 'Telugu', note: 'Coming soon', disabled: true },
       ],
