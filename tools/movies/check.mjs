@@ -60,7 +60,7 @@ function checkData(code) {
     // No title word before the last clue (before clue 5 for old films)
     const last = m.clues.length === 10 ? 9 : 4;
     const words = plain(m.title).split(/[^a-z0-9]+/).filter((w) => w.length >= 4);
-    const mlWords = (m.mlTitle || '').split(/\s+/).map(mlStem).filter((w) => w.length >= 2);
+    const mlWords = (m.mlTitle || '').split(/\s+/).map(mlStem).filter((w) => w.length >= 2 && !/^(\p{L})\u0D4D\1$/u.test(w)); // a lone doubled consonant (ന്ന from ന്നാ) is not a word
     m.clues.slice(0, last).forEach(([, en, mal], i) => {
       for (const w of words) if (new RegExp(`\\b${w}\\b`).test(plain(en))) bad(`clue ${i + 1} names "${w}"`, m.id, en);
       if (mal) for (const w of mlWords) if (mal.normalize('NFC').includes(w)) bad(`clue ${i + 1} names "${w}"`, m.id, mal);
