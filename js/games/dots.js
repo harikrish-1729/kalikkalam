@@ -103,6 +103,6 @@ export default {
     for (let r = 0; r < N; r++) for (let c = 0; c <= N; c++) parts.push(edge('v', r * (N + 1) + c, px(c), px(r), px(c), px(r + 1)));
     for (let r = 0; r <= N; r++) for (let c = 0; c <= N; c++) parts.push(svg('circle', { class: 'dot', cx: px(c), cy: px(r), r: 5 }));
 
-    el.replaceChildren(h('div', { class: 'dots' }, svg('svg', { viewBox: `0 0 ${SIZE} ${SIZE}`, role: 'img', 'aria-label': 'Dots and boxes board' }, parts)));
+    el.replaceChildren(h('div', { class: 'dots' }, svg('svg', { viewBox: `0 0 ${SIZE} ${SIZE}`, role: 'group', 'aria-label': 'Dots and boxes board' }, parts)));
   },
 };

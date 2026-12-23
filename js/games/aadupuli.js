@@ -1,5 +1,13 @@
 import { h, svg } from '../ui.js';
 
+// Enter or the space bar works like a click, for players using the keyboard.
+const keys = (fn) => (e) => {
+  if (e.key === 'Enter' || e.key === ' ') {
+    e.preventDefault();
+    fn();
+  }
+};
+
 // The 23-point "mountain" board: an apex, three wide rows crossed by a rectangle, and a base row.
 // Point numbers: 0 apex · row 1: 1–6 · row 2: 7–12 · row 3: 13–18 · base: 19–22.
 // In rows 1–3 the first and last points are the rectangle's sides; the middle four sit on the lines from the apex.
@@ -163,8 +171,10 @@ export default {
             class: 'pt' + (tg ? ' tg' : '') + (tg && tg.cap != null ? ' cap' : ''),
             cx: x, cy: y, r: tg ? 2.6 : 1.8,
             role: tg ? 'button' : null,
+            tabindex: tg ? '0' : null,
             'aria-label': tg ? (placing ? 'Place a goat here' : 'Move here') : null,
             onclick: tg ? () => send(tg) : null,
+            onkeydown: tg ? keys(() => send(tg)) : null,
           }));
           if (tg) parts.push(svg('circle', { cx: x, cy: y, r: 5, fill: 'transparent', style: 'cursor:pointer', onclick: () => send(tg) }));
           return;
@@ -173,14 +183,17 @@ export default {
         parts.push(svg('g', {
           class: 'pcg' + (can ? ' can' : '') + (sel === i ? ' sel' : '') + (s.last && s.last.includes(i) ? ' last' : ''),
           role: can ? 'button' : null,
-          'aria-label': v === TIGER ? 'Tiger' : 'Goat',
+          tabindex: can ? '0' : null,
+          'aria-label': (v === TIGER ? 'Tiger' : 'Goat') + (can ? (sel === i ? ', picked' : ', can move') : ''),
           onclick: can ? () => { el.__sel = el.__sel === i ? null : i; draw(); } : null,
+          onkeydown: can ? keys(() => { el.__sel = el.__sel === i ? null : i; draw(); el.querySelector(`[data-pt="${i}"]`)?.focus(); }) : null,
+          'data-pt': i,
         },
         svg('circle', { class: 'pc0 ' + (v === TIGER ? 'tiger' : 'goat'), cx: x, cy: y, r: 4.3 }),
         svg('text', { x, y: y + 0.3 }, v === TIGER ? '🐯' : '🐐')));
       });
       el.replaceChildren(h('div', { class: 'ap-wrap' },
-        h('div', { class: 'ap' }, svg('svg', { viewBox: '-14 -5 128 121', role: 'img', 'aria-label': 'Goats and tigers board' }, parts)),
+        h('div', { class: 'ap' }, svg('svg', { viewBox: '-14 -5 128 121', role: 'group', 'aria-label': 'Goats and tigers board' }, parts)),
         h('p', { class: 'ap-info' }, `Goats captured: ${s.captured} of ${TIGER_TARGET} · Goats still to place: ${s.toPlace}`)));
     };
 

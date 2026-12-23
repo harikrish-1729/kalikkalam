@@ -35,3 +35,43 @@ export function toast(msg) {
   clearTimeout(t._timer);
   t._timer = setTimeout(() => t.classList.remove('show'), 2400);
 }
+
+/**
+ * Copy text, then show `done`. Some browsers (and apps' built-in browsers) refuse the clipboard:
+ * then the older copy command is tried, and failing that the text is shown, selected, to copy by hand.
+ * words: { copyThis, close } in the page's language.
+ */
+export async function copyText(text, done, words = {}) {
+  try {
+    await navigator.clipboard.writeText(text);
+    toast(done);
+    return;
+  } catch {
+    // fall through to the older ways
+  }
+  const area = h('textarea', { readonly: true, style: 'position:fixed;top:0;left:0;opacity:0;pointer-events:none' });
+  area.value = text;
+  document.body.append(area);
+  area.select();
+  let ok = false;
+  try {
+    ok = document.execCommand('copy');
+  } catch {
+    ok = false;
+  }
+  area.remove();
+  if (ok) {
+    toast(done);
+    return;
+  }
+  const field = h('input', { class: 'linkbox-in', readonly: true, value: text, 'aria-label': words.copyThis || 'Copy this link' });
+  const box = h('dialog', { class: 'linkbox' },
+    h('p', {}, words.copyThis || 'Copy this link:'),
+    field,
+    h('div', { class: 'row' }, h('button', { class: 'btn primary', type: 'button', onclick: () => box.close() }, words.close || 'Close')));
+  box.addEventListener('close', () => box.remove());
+  document.body.append(box);
+  box.showModal();
+  field.focus();
+  field.select();
+}

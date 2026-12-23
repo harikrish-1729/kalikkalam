@@ -5,7 +5,7 @@ import { loginPage, dashboard, fillContinue } from './me.js';
 import { initTheme, themeButton, colorWords } from './theme.js';
 import { celebrate, cheer, closeFx } from './celebrate.js';
 import { movesOf, roomOpts, seatOf, replay } from './rooms.js';
-import { h, toast } from './ui.js';
+import { h, toast, copyText } from './ui.js';
 
 const app = document.getElementById('app');
 const params = new URLSearchParams(location.search);
@@ -37,7 +37,9 @@ const user = () => (account && account.user) || null;
 // ---------- small helpers ----------
 const NAME_KEY = 'kk:name';
 // The name is kept per tab (so two test tabs can have different names) and remembered for next time.
-const getName = () => (sessionStorage.getItem(NAME_KEY) || localStorage.getItem(NAME_KEY) || user()?.name || '').trim();
+// A signed-in player's account name comes before the name last typed on this device,
+// which may have been someone else's on a shared phone.
+const getName = () => (sessionStorage.getItem(NAME_KEY) || user()?.name || localStorage.getItem(NAME_KEY) || '').trim();
 const setName = (n) => {
   const v = String(n).trim().slice(0, 20);
   sessionStorage.setItem(NAME_KEY, v);
@@ -233,6 +235,25 @@ function setup(game, keep = null) {
     }
     return opts;
   };
+  // Some choices only go with others (`need: { lang: 'ml' }`): grey them out otherwise,
+  // and move a pick that no longer fits back to the default.
+  const sync = () => {
+    const now = picks();
+    for (const o of options) {
+      const inputs = [...form.querySelectorAll(`input[name="${o.key}"]`)];
+      o.choices.forEach((c, i) => {
+        const off = !!c.disabled || (c.need ? Object.entries(c.need).some(([k, v]) => now[k] !== v) : false);
+        inputs[i].disabled = off;
+        inputs[i].closest('.opt-choice').classList.toggle('off', off);
+        if (off && inputs[i].checked) {
+          const back = o.choices.findIndex((d) => d.v === o.default);
+          inputs[back >= 0 ? back : 0].checked = true;
+        }
+      });
+    }
+  };
+  form.addEventListener('change', sync);
+  sync();
   mount(
     h('section', { class: 'room', lang: shownLang(game) },
       h('div', { class: 'room-top' },
@@ -357,7 +378,7 @@ async function openRoom(code) {
         const level = game.cheer && !st.over ? game.cheer(before.st, v.st, seat) : null;
         if (level === 'nice' || level === 'great') {
           run++;
-          cheer(els.board, level, run);
+          cheer(els.board, level, run, tr(game, 'fx', null));
         } else if (level === 'miss') run = 0;
       } else if (game.type === 'Turn-based') run = 0;
     }
@@ -369,25 +390,30 @@ async function openRoom(code) {
     before = v;
   }
   function showResult(e, v, names, solo) {
-    const again = { onAgain: () => send({ t: 'new' }), againLabel: game.againLabel || 'Play again' };
+    // Words in the language the game is shown in (Guess the Movie can be in Malayalam).
+    const again = { onAgain: () => send({ t: 'new' }), againLabel: game.againLabel || 'Play again', words: tr(game, 'fx', null) };
     if (solo) {
       const sm = e.summary;
       if (sm && sm.max) {
-        const sub = `${sm.pts[0]} of ${sm.max} points.`;
+        const sub = tr(game, 'soloPts', (got, max) => `${got} of ${max} points.`, sm.pts[0], sm.max);
         celebrate(sm.pts[0] / sm.max >= 0.6 ? 'win' : 'lose', { ...again, sub });
       } else celebrate('win', again);
       return;
     }
     const opp = names[1 - seat];
-    const score = e.summary && Array.isArray(e.summary.pts) ? ` ${e.summary.pts[seat]}–${e.summary.pts[1 - seat]}` : '';
+    const pts = e.summary && Array.isArray(e.summary.pts) ? e.summary.pts : null;
+    const score = pts ? ` ${pts[seat]}–${pts[1 - seat]}` : '';
     if (e.winner == null) {
-      celebrate('draw', { ...again, sub: `You and ${opp} are evenly matched.` });
+      celebrate('draw', { ...again, sub: tr(game, 'evenly', (who) => `You and ${who} are evenly matched.`, opp, score) });
     } else if (e.winner === seat) {
       let streak = 0;
       for (let i = v.ended.length - 1; i >= 0 && v.ended[i].winner === seat; i--) streak++;
-      celebrate('win', { ...again, sub: `You beat ${opp}${score ? `,${score}` : ''}.${streak >= 2 ? ` ${streak} wins in a row!` : ''}` });
+      celebrate('win', {
+        ...again,
+        sub: tr(game, 'beat', (who, sc, n) => `You beat ${who}${sc ? `,${sc}` : ''}.${n >= 2 ? ` ${n} wins in a row!` : ''}`, opp, score, streak),
+      });
     } else {
-      celebrate('lose', { ...again, sub: `${opp} won this one${score ? `,${score}` : ''}.` });
+      celebrate('lose', { ...again, sub: tr(game, 'wonThis', (who, sc) => `${who} won this one${sc ? `,${sc}` : ''}.`, opp, score) });
     }
   }
 
@@ -433,13 +459,10 @@ async function openRoom(code) {
 
   const link = pageUrl(code, soloRoom);
   const isSolo = roomOpts(game, movesOf(room)).mode === 'solo';
-  const copyLink = () => {
-    if (!navigator.clipboard) return window.prompt('Copy this link:', link);
-    navigator.clipboard.writeText(link).then(
-      () => toast(tr(game, 'linkCopied', 'Link copied. Send it to your friend!')),
-      () => window.prompt('Copy this link:', link),
-    );
-  };
+  const copyLink = () => copyText(link, tr(game, 'linkCopied', 'Link copied. Send it to your friend!'), {
+    copyThis: tr(game, 'copyThis', 'Copy this link and send it to your friend:'),
+    close: tr(game, 'close', 'Close'),
+  });
 
   let els;
   let current = room;
@@ -619,7 +642,7 @@ async function openRoom(code) {
       if (game.overNote) text += ' ' + game.overNote(v.st, ctx);
     } else if (note) text = note;
     else if (st.turn == null) text = '';
-    else text = st.turn === seat ? 'Your turn' : `${names[st.turn]}’s turn`;
+    else text = st.turn === seat ? tr(game, 'yourTurn', 'Your turn') : tr(game, 'theirTurn', (who) => `${who}’s turn`, names[st.turn]);
     if (ready && !solo && !st.over && seat != null) {
       const opp = players['p' + (1 - seat)];
       if (net.mode !== 'local' && opp && opp.online === false) text += tr(game, 'isOffline', (who) => ` · ${who} is offline`, names[1 - seat]);

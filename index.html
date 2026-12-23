@@ -24,6 +24,7 @@
   </header>
   <main id="app"><p class="loading">Loading…</p></main>
   <footer class="foot">Share a room code, play together from anywhere.</footer>
-  <script type="module" src="js/app.js"></script>
+  <!-- If any part of the app fails to download (a weak connection), say so instead of "Loading…" forever. -->
+  <script type="module" src="js/app.js" onerror="document.getElementById('app').innerHTML = '&lt;div class=&quot;panel problem&quot;&gt;&lt;h2&gt;Couldn’t load the games&lt;/h2&gt;&lt;p&gt;Check your internet connection, then reload the page.&lt;/p&gt;&lt;p&gt;&lt;button class=&quot;btn primary&quot; onclick=&quot;location.reload()&quot;&gt;Reload&lt;/button&gt;&lt;/p&gt;&lt;/div&gt;'"></script>
 </body>
 </html>

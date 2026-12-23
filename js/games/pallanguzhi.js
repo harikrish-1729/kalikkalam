@@ -134,7 +134,7 @@ export default {
       return h('button', {
         class: 'pit' + (can ? ' can' : '') + (hi === i ? ` hi ${kind}` : ''),
         disabled: !can,
-        'aria-label': `${sideOf(i) === me ? 'Your' : 'Their'} pit with ${n} seed${n === 1 ? '' : 's'}`,
+        'aria-label': `${ctx.seat != null && sideOf(i) === ctx.seat ? 'Your' : `${ctx.names[sideOf(i)]}’s`} pit with ${n} seed${n === 1 ? '' : 's'}`,
         onclick: () => { if (!el.__busy) ctx.send({ t: 'sow', p: i }); },
       },
       SPOTS.slice(0, Math.min(n, 16)).map(([x, y, a]) => h('span', { class: 'seed', style: `left:${x}%;top:${y}%;--a:${a}deg` })),

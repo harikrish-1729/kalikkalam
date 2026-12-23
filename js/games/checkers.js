@@ -155,7 +155,7 @@ export default {
             class: cls.join(' '),
             disabled: !dark,
             tabindex: dark ? null : '-1',
-            'aria-label': `Row ${8 - vr}, column ${vc + 1}${v ? (owner(v) === 0 ? ', red' : ', green') + (isKing(v) ? ' king' : '') : ''}`,
+            'aria-label': `Row ${8 - vr}, column ${vc + 1}${v ? `, ${owner(v) === ctx.seat ? 'your' : `${ctx.names[owner(v)]}’s`} ${isKing(v) ? 'king' : 'piece'}` : ''}`,
             onclick: () => click(i),
           }, v ? h('span', { class: `pc p${owner(v)}` }, isKing(v) ? '♛' : null) : null));
         }

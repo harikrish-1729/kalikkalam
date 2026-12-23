@@ -124,6 +124,7 @@ Create `js/games/<name>.js` exporting an object with `id`, `name`, `icon`, `type
 - `status(state)` returns `{ over, winner, turn }`.
 - `render(el, state, ctx)` draws the board. Call `ctx.send(move)` to play a move.
 - Optional: `cheer(before, after, seat)` is called after a player's own move. It returns `'nice'` or `'great'` for a good move, `'miss'` for a wrong guess (this ends a streak), or `null`.
+- Optional: `options`, the choices on the setup screen. A choice with `need: { key: value }` is greyed out unless that other choice is picked.
 
 Then add it to the list in `js/games/index.js`.
 
@@ -141,7 +142,7 @@ F('narasimham', 'Narasimham', 'നരസിംഹം', 2000, 1, [
 ]),
 ```
 
-Older films, and all the Tamil films, still have five English clues: `M('id', 'Title', year, tier, [[kind, text], …], [other spellings])`. In a 7- or 10-clue game they still show their five, and in Malayalam mode their clues show in English.
+Older films, and all the Tamil films, still have five English clues: `M('id', 'Title', year, tier, [[kind, text], …], [other spellings])`. The setup screen offers 7 and 10 clues only with Malayalam films (those choices carry `need: { lang: 'ml' }`). An older Malayalam film still shows its five in a longer game, and in Malayalam mode its clues show in English.
 
 Only add films people know for something: a star, a famous song, a twist, a record. Keep the title's words out of every clue but the last, and keep names of the cast and crew out of the first six.
 

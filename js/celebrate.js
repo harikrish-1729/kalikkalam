@@ -452,7 +452,8 @@ const later = (ms, fn) => fxTimers.push(setTimeout(fn, ms));
 export function celebrate(kind, opts = {}) {
   closeFx();
   parts = []; // a fresh start: no leftovers from an earlier effect
-  const f = fxOf();
+  // opts.words: the same phrases in another language, for a game shown in Malayalam.
+  const f = { ...fxOf(), ...(opts.words || {}) };
   const th = theme();
   const motion = !still();
   const buttons = [];
@@ -465,7 +466,7 @@ export function celebrate(kind, opts = {}) {
       onclick: async () => { closeFx(); (await import('./theme.js')).openThemePicker(); },
     }, 'Pick another theme'));
   }
-  buttons.push(h('button', { type: 'button', class: 'btn', onclick: closeFx }, 'Close'));
+  buttons.push(h('button', { type: 'button', class: 'btn', onclick: closeFx }, f.close || 'Close'));
 
   if (kind === 'win') {
     const gift = h('div', { class: 'fx-gift', 'aria-hidden': 'true' },
@@ -512,8 +513,8 @@ export function celebrate(kind, opts = {}) {
  * A cheer for a good move, shown over `anchor` (the board).
  * level: 'nice' | 'great'; run: how many good moves in a row (2 or more shows the streak).
  */
-export function cheer(anchor, level = 'nice', run = 1) {
-  const f = fxOf();
+export function cheer(anchor, level = 'nice', run = 1, words = null) {
+  const f = { ...fxOf(), ...(words || {}) };
   const th = theme();
   const great = level === 'great' || run >= 3;
   const r = anchor && anchor.getBoundingClientRect();

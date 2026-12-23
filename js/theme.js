@@ -132,7 +132,8 @@ export function openThemePicker() {
       for (const c of dlg.querySelectorAll('.tp-card')) c.setAttribute('aria-pressed', String(c.dataset.theme === t.id));
     },
   },
-  h('span', { class: 'tp-top' }, h('span', { class: 'tp-brand' }, 'Kalikkalam'), h('span', { class: 'tp-gift', 'aria-hidden': 'true' }, t.gift)),
+  // The sample title is only a preview of the font: screen readers hear the theme's name and description.
+  h('span', { class: 'tp-top', 'aria-hidden': 'true' }, h('span', { class: 'tp-brand' }, 'Kalikkalam'), h('span', { class: 'tp-gift' }, t.gift)),
   h('span', { class: 'tp-body' },
     h('span', { class: 'tp-name' }, t.name),
     h('span', { class: 'tp-blurb' }, t.blurb),

@@ -175,10 +175,26 @@ const SHELL_ML = {
   winsTitle: 'ഈ റൂമിൽ ജയിച്ച കളികൾ',
   draws: (n) => ` · ${n} സമനില`,
   linkCopied: 'ലിങ്ക് കോപ്പി ചെയ്തു. സുഹൃത്തിന് അയയ്ക്കൂ!',
+  copyThis: 'ഈ ലിങ്ക് കോപ്പി ചെയ്ത് സുഹൃത്തിന് അയയ്ക്കൂ:',
+  close: 'അടയ്ക്കുക',
   moveFailed: 'അയയ്ക്കാൻ പറ്റിയില്ല. ഇന്റർനെറ്റ് കണക്ഷൻ നോക്കൂ.',
   seatTaken: 'രണ്ടാമത്തെ സീറ്റ് മറ്റൊരാൾ എടുത്തു.',
   inviteMsg: (what) => `കളിക്കളത്തിൽ എന്റെ കൂടെ “${what}” കളിക്കാൻ വരൂ!`,
   roomGone: 'ഈ റൂം ഇപ്പോൾ ലഭ്യമല്ല.',
+  // The result card and the cheers for good guesses
+  soloPts: (got, max) => `${max}-ൽ ${got} പോയിന്റ്.`,
+  evenly: (who, sc) => `രണ്ടുപേരും ഒപ്പത്തിനൊപ്പം${sc ? ` (${sc.trim()})` : ''}.`,
+  beat: (who, sc, n) => `ജയം നിങ്ങൾക്ക്${sc ? ` (${sc.trim()})` : ''}!${n >= 2 ? ` തുടർച്ചയായി ${n} ജയം!` : ''}`,
+  wonThis: (who, sc) => `ഇത്തവണ ${who} ജയിച്ചു${sc ? ` (${sc.trim()})` : ''}.`,
+  fx: {
+    win: ['ജയിച്ചു!', 'കിടിലൻ ജയം!', 'ഗംഭീരം!'],
+    lose: ['നന്നായി പൊരുതി! അടുത്തത് നിങ്ങളുടേത്.', 'ഇത്തിരിയുടെ കുറവ്. ഒന്നൂടെ?', 'സാരമില്ല, ഒന്നൂടെ നോക്കാം!'],
+    draw: ['സമനില!', 'ഒപ്പത്തിനൊപ്പം!'],
+    nice: ['കൊള്ളാം!', 'നന്നായി!', 'അടിപൊളി!'],
+    great: ['കിടിലൻ!', 'സൂപ്പർ!', 'തകർത്തു!'],
+    run: (n) => `തുടർച്ചയായി ${n}!`,
+    close: 'അടയ്ക്കുക',
+  },
 };
 
 const KIND = {
@@ -654,7 +670,8 @@ function options() {
     },
     {
       key: 'clues', label: o.clues, default: 5,
-      choices: CLUE_COUNTS.map((v) => ({ v, label: String(v) })),
+      // Tamil films have five clues each for now.
+      choices: CLUE_COUNTS.map((v) => ({ v, label: String(v), need: v > 5 ? { lang: 'ml' } : null })),
       help: o.cluesHelp,
     },
     {

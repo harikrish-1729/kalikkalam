@@ -64,7 +64,7 @@ export default {
     const animate = el.__applied != null && ctx.applied === el.__applied + 1 && el.__round === ctx.round;
     el.__applied = ctx.applied;
     el.__round = ctx.round;
-    el.replaceChildren(h('div', { class: 'c4', role: 'grid' }, Array.from({ length: W }, (_, c) => h('button', {
+    el.replaceChildren(h('div', { class: 'c4', role: 'group', 'aria-label': 'Four in a Row board' }, Array.from({ length: W }, (_, c) => h('button', {
       class: 'c4col',
       disabled: !(ctx.canMove && s.g[c] == null),
       'aria-label': `Drop in column ${c + 1}`,

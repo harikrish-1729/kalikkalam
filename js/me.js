@@ -171,7 +171,8 @@ async function roomInfo(net, code, uid) {
   const game = room && byId(room.game);
   if (!game) return null;
   const opts = roomOpts(game, movesOf(room));
-  if (game.load) await game.load(opts);
+  // Only the film list: the room's display language matters inside the room, not in these lists.
+  if (game.load) await game.load({ lang: opts.lang });
   const v = replay(game, room);
   const players = room.players || {};
   const solo = v.opts.mode === 'solo';
@@ -384,7 +385,8 @@ export async function dashboard(env) {
       h('span', { class: 'recent-when' }, when(g.at)));
   });
 
-  statsBox.replaceChildren(
+  // replaceChildren would write a left-out part (null) as the word "null", so drop those first.
+  statsBox.replaceChildren(...[
     h('h2', { class: 'sec' }, 'Your scores'),
     tiles,
     friendRows.length ? h('h3', { class: 'dash-h' }, 'Against each friend') : null,
@@ -393,5 +395,6 @@ export async function dashboard(env) {
     gameRows.length ? table(['Game', 'Played', 'Won', 'Lost', 'Drawn', 'Win rate'], gameRows, 'bygame') : null,
     soloBlock,
     h('h3', { class: 'dash-h' }, 'Recent games'),
-    h('ol', { class: 'recents' }, recent));
+    h('ol', { class: 'recents' }, recent),
+  ].filter(Boolean));
 }
