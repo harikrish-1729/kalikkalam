@@ -326,7 +326,7 @@ export async function dashboard(env) {
     tile(t.loss, 'lost', t.loss ? 'loss' : ''),
     tile(t.draw, t.draw === 1 ? 'draw' : 'draws'),
     tile(pct(t.win, t.played), 'win rate'),
-    solo.length ? tile(solo.length, solo.length === 1 ? 'solo quiz' : 'solo quizzes') : null);
+    solo.length ? tile(solo.length, solo.length === 1 ? 'game on your own' : 'games on your own') : null);
 
   // Against each friend: by account when they were signed in, else by name.
   const friends = new Map();
@@ -361,21 +361,27 @@ export async function dashboard(env) {
         h('td', { class: 'n' }, pct(gt.win, gt.played))));
     }
   }
-  let soloBlock = null;
-  if (solo.length) {
-    const scored = solo.filter((x) => x.max > 0);
+  // Games played on your own, a line for each game: its own words (Kazhutha), or best and average score.
+  const pointsLine = (g, list) => {
+    const scored = list.filter((x) => x.max > 0);
     const best = scored.reduce((b, x) => (!b || x.mine / x.max > b.mine / b.max ? x : b), null);
     const avg = scored.length ? scored.reduce((a, x) => a + x.mine / x.max, 0) / scored.length : 0;
-    soloBlock = h('p', { class: 'dash-solo' },
-      h('span', { class: 'ico-in', 'aria-hidden': 'true' }, '🎬'),
-      `Guess the Movie on your own: ${solo.length} game${solo.length === 1 ? '' : 's'}`,
-      best ? `, best score ${best.mine} of ${best.max} (${pct(best.mine, best.max)}), average ${Math.round(avg * 100)}%.` : '.');
-  }
+    return `${g.name} on your own: ${list.length} game${list.length === 1 ? '' : 's'}`
+      + (best ? `, best score ${best.mine} of ${best.max} (${pct(best.mine, best.max)}), average ${Math.round(avg * 100)}%.` : '.');
+  };
+  const soloLines = GAMES.map((g) => {
+    const list = solo.filter((x) => x.game === g.id);
+    if (!list.length) return null;
+    return h('p', { class: 'dash-solo' },
+      h('span', { class: 'ico-in', 'aria-hidden': 'true' }, g.icon),
+      g.soloStats ? g.soloStats(list) : pointsLine(g, list));
+  });
 
   // Recent games
   const recent = games.slice(0, 20).map((g) => {
     const game = byId(g.game);
-    const score = g.max ? (g.result === 'solo' ? `${g.mine} of ${g.max}` : `${g.mine}–${g.theirs}`) : '';
+    const soloScore = game && game.soloScore ? game.soloScore(g) : `${g.mine} of ${g.max}`;
+    const score = g.max ? (g.result === 'solo' ? soloScore : `${g.mine}–${g.theirs}`) : '';
     return h('li', { class: 'recent ' + g.result },
       h('span', { class: 'gicon sm', 'aria-hidden': 'true' }, game ? game.icon : '🎲'),
       h('span', { class: 'recent-main' },
@@ -393,7 +399,7 @@ export async function dashboard(env) {
     friendRows.length ? table(['Friend', 'Played', 'Won', 'Lost', 'Drawn', 'Last game'], friendRows, 'friends') : null,
     gameRows.length ? h('h3', { class: 'dash-h' }, 'By game') : null,
     gameRows.length ? table(['Game', 'Played', 'Won', 'Lost', 'Drawn', 'Win rate'], gameRows, 'bygame') : null,
-    soloBlock,
+    ...soloLines,
     h('h3', { class: 'dash-h' }, 'Recent games'),
     h('ol', { class: 'recents' }, recent),
   ].filter(Boolean));

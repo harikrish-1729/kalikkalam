@@ -392,6 +392,12 @@ async function openRoom(code) {
   function showResult(e, v, names, solo) {
     // Words in the language the game is shown in (Guess the Movie can be in Malayalam).
     const again = { onAgain: () => send({ t: 'new' }), againLabel: game.againLabel || 'Play again', words: tr(game, 'fx', null) };
+    // A game can word its own ending (Kazhutha: who got away, and who is the Kazhutha).
+    const own = game.result ? game.result(e, seat, names, solo) : null;
+    if (own) {
+      celebrate(own.kind, { ...again, sub: own.sub });
+      return;
+    }
     if (solo) {
       const sm = e.summary;
       if (sm && sm.max) {
@@ -484,7 +490,7 @@ async function openRoom(code) {
         h('div', { class: 'room-top' },
           h('a', { class: 'back', href: pageUrl() }, tr(game, 'allGames', '← All games')),
           h('h1', {}, h('span', { class: 'ico', 'aria-hidden': 'true' }, game.icon), ' ', tr(game, 'title', game.name),
-            game.ml ? h('span', { class: 'ml', lang: 'ml' }, game.ml) : null),
+            game.ml && shownLang(game) !== 'ml' ? h('span', { class: 'ml', lang: 'ml' }, game.ml) : null),
           langSwitch(game, () => {
             layout();
             inviteMode = null;

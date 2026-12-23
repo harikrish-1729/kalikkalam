@@ -2,6 +2,7 @@
 // Solo or two players; in a two-player game both see the same clue and each gets one guess per clue.
 // Each player can show the game in English or Malayalam. That choice stays on their own device.
 import { h, toast } from '../../ui.js';
+import { SHELL_ML as SHARED_ML } from '../ml-words.js';
 import { shuffle } from '../../rng.js';
 
 // The film lists are big, so each one is loaded only when a room needs it (see load below).
@@ -145,57 +146,8 @@ const STR = {
 };
 const T = () => STR[shown()];
 
-// Words the rest of the site uses around the board, in Malayalam (English is the site's default).
-const SHELL_ML = {
-  title: 'ഏതാ ഈ സിനിമ?',
-  allGames: '← എല്ലാ കളികളും',
-  yourName: 'നിങ്ങളുടെ പേര്',
-  namePh: 'ഉദാ: അനു',
-  startGame: 'കളി തുടങ്ങാം',
-  howToPlay: 'എങ്ങനെ കളിക്കാം',
-  room: 'റൂം',
-  copyTitle: 'ക്ഷണ ലിങ്ക് കോപ്പി ചെയ്യൂ',
-  sendCode: 'ഈ കോഡോ ലിങ്കോ സുഹൃത്തിന് അയയ്ക്കൂ',
-  copyLink: 'ലിങ്ക് കോപ്പി ചെയ്യൂ',
-  share: 'ഷെയർ…',
-  shareHint: 'ഹോം പേജിൽ കോഡ് ടൈപ്പ് ചെയ്തും ചേരാം. സുഹൃത്ത് ചേർന്നാലുടൻ കളി തുടങ്ങും.',
-  invited: (name, game) => [h('b', {}, name), ' നിങ്ങളെ ', h('b', {}, game), ' കളിക്കാൻ വിളിക്കുന്നു.'],
-  joinGame: 'കളിയിൽ ചേരാം',
-  watching: 'ഈ റൂമിൽ ഇപ്പോൾ തന്നെ രണ്ടുപേരുണ്ട്. നിങ്ങൾക്ക് കാണാം.',
-  waitFriend: 'സുഹൃത്ത് ചേരുന്നതും കാത്തിരിക്കുന്നു…',
-  waitSecond: 'രണ്ടാമത്തെയാളെ കാത്തിരിക്കുന്നു…',
-  wellPlayed: 'നന്നായി കളിച്ചു!',
-  youWin: 'നിങ്ങൾ ജയിച്ചു! 🎉',
-  wins: (name) => `${name} ജയിച്ചു!`,
-  draw: 'സമനില!',
-  isOffline: (name) => ` · ${name} ഓഫ്‌ലൈനാണ്`,
-  waitingChip: 'കാത്തിരിക്കുന്നു…',
-  you: 'നിങ്ങൾ',
-  offline: 'ഓഫ്‌ലൈൻ',
-  winsTitle: 'ഈ റൂമിൽ ജയിച്ച കളികൾ',
-  draws: (n) => ` · ${n} സമനില`,
-  linkCopied: 'ലിങ്ക് കോപ്പി ചെയ്തു. സുഹൃത്തിന് അയയ്ക്കൂ!',
-  copyThis: 'ഈ ലിങ്ക് കോപ്പി ചെയ്ത് സുഹൃത്തിന് അയയ്ക്കൂ:',
-  close: 'അടയ്ക്കുക',
-  moveFailed: 'അയയ്ക്കാൻ പറ്റിയില്ല. ഇന്റർനെറ്റ് കണക്ഷൻ നോക്കൂ.',
-  seatTaken: 'രണ്ടാമത്തെ സീറ്റ് മറ്റൊരാൾ എടുത്തു.',
-  inviteMsg: (what) => `കളിക്കളത്തിൽ എന്റെ കൂടെ “${what}” കളിക്കാൻ വരൂ!`,
-  roomGone: 'ഈ റൂം ഇപ്പോൾ ലഭ്യമല്ല.',
-  // The result card and the cheers for good guesses
-  soloPts: (got, max) => `${max}-ൽ ${got} പോയിന്റ്.`,
-  evenly: (who, sc) => `രണ്ടുപേരും ഒപ്പത്തിനൊപ്പം${sc ? ` (${sc.trim()})` : ''}.`,
-  beat: (who, sc, n) => `ജയം നിങ്ങൾക്ക്${sc ? ` (${sc.trim()})` : ''}!${n >= 2 ? ` തുടർച്ചയായി ${n} ജയം!` : ''}`,
-  wonThis: (who, sc) => `ഇത്തവണ ${who} ജയിച്ചു${sc ? ` (${sc.trim()})` : ''}.`,
-  fx: {
-    win: ['ജയിച്ചു!', 'കിടിലൻ ജയം!', 'ഗംഭീരം!'],
-    lose: ['നന്നായി പൊരുതി! അടുത്തത് നിങ്ങളുടേത്.', 'ഇത്തിരിയുടെ കുറവ്. ഒന്നൂടെ?', 'സാരമില്ല, ഒന്നൂടെ നോക്കാം!'],
-    draw: ['സമനില!', 'ഒപ്പത്തിനൊപ്പം!'],
-    nice: ['കൊള്ളാം!', 'നന്നായി!', 'അടിപൊളി!'],
-    great: ['കിടിലൻ!', 'സൂപ്പർ!', 'തകർത്തു!'],
-    run: (n) => `തുടർച്ചയായി ${n}!`,
-    close: 'അടയ്ക്കുക',
-  },
-};
+// The site's words in Malayalam, with this game's title.
+const SHELL_ML = { ...SHARED_ML, title: 'ഏതാ ഈ സിനിമ?' };
 
 const KIND = {
   riddle: ['🧩', 'Riddle', 'കടങ്കഥ'],

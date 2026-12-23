@@ -1,6 +1,6 @@
 # Kalikkalam · കളിക്കളം
 
-Games you play online with a friend. One player starts a game and shares a 5-character room code (or link). The other joins, and you each play on your own phone or computer. Guess the Movie can also be played alone.
+Games you play online with a friend. One player starts a game and shares a 5-character room code (or link). The other joins, and you each play on your own phone or computer. Guess the Movie and Kazhutha can also be played alone.
 
 It's a static website (plain HTML, CSS and JavaScript, no build step), so it can be hosted free on GitHub Pages. Moves are shared live through a free Firebase Realtime Database.
 
@@ -18,6 +18,7 @@ It's a static website (plain HTML, CSS and JavaScript, no build step), so it can
 | Dots and Boxes | Turn-based |
 | Pallanguzhi (പല്ലാങ്കുഴി): the traditional pit-and-seed game | Turn-based |
 | Aadu Puli (ആടുപുലി): goats and tigers | Turn-based |
+| Kazhutha (കഴുത): the Kerala card game. Follow suit or cut (vettu); the last one holding cards is the Kazhutha. You and a friend play with 2, 3 or 4 computer players, or on your own. Can be shown in English or Malayalam | Cards, 1 or 2 players |
 | Vadamvali (വടംവലി): the Onam tug of war | Real-time |
 
 Every room keeps score across rounds, and the player who starts swaps each round. The rules for each game are under "How to play" on its page.
@@ -89,9 +90,10 @@ GitHub Pages is free for public repositories. A private repository needs a paid 
 
 - Starting a game creates a room in the database with a random 5-character code (letters and digits that can't be confused, such as no `O`/`0` or `I`/`1`).
 - Each move is added to the room's move list. Both browsers replay the same moves through the same rules (`js/games/*.js`), so both players always see the same board. Card shuffles use a shared random seed.
+- Kazhutha's computer players play inside the game's rules (`js/games/kazhutha.js`): after each move, the rules play the computer's cards until it's a person's turn. Every browser works out the same table, so no extra data is stored. The computer only uses its own cards and what has been played.
 - Vadamvali, the real-time game, also shares each player's tap count live. The first player's browser decides the winner and records it, so both screens agree.
 - If you close the tab and open the room link again on the same device, you get your seat back. A signed-in player gets their seat back on any device, and finds the game under **Continue playing** on the home page.
-- Games with options (Guess the Movie) show a setup screen first. The choices are saved as the room's first move. A guest's single-player game stays in their browser and never touches the database; a signed-in player's is saved online so it can be carried on anywhere.
+- Games with options (Guess the Movie, Kazhutha) show a setup screen first. The choices are saved as the room's first move. A guest's single-player game stays in their browser and never touches the database; a signed-in player's is saved online so it can be carried on anywhere.
 - When a game ends, each signed-in player's browser saves the result (won, lost, drawn, or the points in a solo quiz) under their own account. The dashboard (the name in the top corner) adds these up per friend and per game.
 
 ## Project layout
@@ -112,6 +114,7 @@ js/firebase-config.js    your Firebase settings (empty = test mode)
 js/net/                  firebase.js (online) and local.js (test mode and single-player games)
 js/games/                one file per game, listed in js/games/index.js
 js/games/movies/         Guess the Movie: the game (index.js), the Malayalam films (ml.js) and the Tamil films (ta.js)
+js/games/ml-words.js     the site's words in Malayalam, for games that can be shown in Malayalam
 database.rules.json      Firebase security rules
 ```
 

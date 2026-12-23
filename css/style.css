@@ -641,6 +641,72 @@ dialog.linkbox .row { justify-content: flex-end; margin-top: 12px; }
 .ap-info { text-align: center; color: var(--muted); margin-top: 8px; font-size: .95rem; }
 .ap-wrap { display: flex; flex-direction: column; align-items: center; }
 
+/* ---------- Kazhutha ---------- */
+.kz { width: min(640px, 97vw); display: grid; gap: 10px; }
+.kz-seats { display: grid; grid-template-columns: repeat(auto-fit, minmax(96px, 1fr)); gap: 8px; }
+.kz-seat {
+  display: grid; justify-items: center; gap: 3px; text-align: center;
+  background: var(--paper); border: 1px solid var(--line); border-radius: var(--r);
+  padding: 7px 6px; box-shadow: var(--shadow);
+}
+.kz-seat.turn { border-color: var(--gold); box-shadow: 0 0 0 3px var(--gold-2), var(--shadow); }
+.kz-seat.out { opacity: .75; }
+.kz-seat.donkey { background: var(--p0-soft); border-color: var(--p0); }
+.kz-name { font-size: .92rem; overflow-wrap: anywhere; }
+.kz-name small { font-weight: 400; }
+.kz-seat.p0 .kz-name { color: var(--p0); color: color-mix(in srgb, var(--p0) 62%, var(--ink)); }
+.kz-seat.p1 .kz-name { color: var(--p1); color: color-mix(in srgb, var(--p1) 62%, var(--ink)); }
+.kz-count { font-size: .8rem; color: var(--muted); color: color-mix(in srgb, var(--muted) 85%, var(--ink)); }
+.kz-backs { display: flex; height: 22px; padding-left: 7px; }
+.kz-backs i {
+  width: 15px; height: 22px; margin-left: -7px; border-radius: 3px; border: 1px solid #fff;
+  background: var(--p0); background: linear-gradient(135deg, var(--p0), color-mix(in srgb, var(--p0) 55%, #000));
+  box-shadow: 0 1px 2px rgba(0, 0, 0, .3);
+}
+.kz-dir { margin: -2px 0 0; text-align: center; font-size: .8rem; color: var(--muted); color: color-mix(in srgb, var(--muted) 85%, var(--ink)); }
+.kz-felt {
+  display: grid; gap: 10px; min-height: 150px; padding: 12px;
+  background: linear-gradient(180deg, var(--board-a), var(--board-b));
+  border: 3px solid var(--board-edge); border-radius: 22px;
+  box-shadow: inset 0 2px 0 rgba(255, 255, 255, .18), var(--shadow);
+  color: var(--board-ink, var(--gold-2)); color: var(--board-ink, color-mix(in srgb, var(--gold-2) 45%, #fff));
+}
+.kz-label { font-size: .78rem; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--board-strong, #fff); }
+.kz-row { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin-top: 6px; }
+.kz-slot { display: grid; justify-items: center; gap: 3px; }
+.kz-by { max-width: 72px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: .75rem; }
+.kz-card {
+  position: relative; display: grid; grid-template-rows: auto 1fr; width: 46px; height: 64px; padding: 3px 5px;
+  background: #fff; color: #1b1b1b; border: 1px solid rgba(0, 0, 0, .25); border-radius: 7px;
+  box-shadow: 0 2px 4px rgba(0, 0, 0, .3); font-family: var(--body); line-height: 1;
+}
+.kz-card.red { color: #c0262d; }
+.kz-rank { justify-self: start; font-size: 1rem; font-weight: 800; }
+.kz-suit { align-self: center; justify-self: center; font-size: 1.5rem; }
+.kz-row.sm { gap: 6px; }
+.kz-row.sm .kz-card { width: 36px; height: 50px; }
+.kz-row.sm .kz-rank { font-size: .85rem; }
+.kz-row.sm .kz-suit { font-size: 1.15rem; }
+.kz-trick + .kz-last, .kz-last + .kz-last { padding-top: 8px; border-top: 1px dashed currentColor; }
+.kz-what { margin: 6px 0 0; text-align: center; font-size: .88rem; color: var(--board-strong, #fff); }
+.kz-wait { margin: 16px 0; text-align: center; font-size: .92rem; }
+.kz-hand { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px 12px; padding: 10px 0 4px; }
+.kz-suitrow { display: flex; }
+.kz-play { appearance: none; padding: 0; margin-left: -14px; border: 0; border-radius: 7px; background: none; cursor: default; }
+.kz-suitrow .kz-play:first-child { margin-left: 0; }
+.kz-play .kz-card { transition: transform .15s, filter .15s; }
+.kz-hand.myturn .kz-play:disabled .kz-card { filter: brightness(.78) saturate(.6); }
+.kz-play.can { cursor: pointer; }
+.kz-play.can .kz-card { transform: translateY(-6px); box-shadow: 0 0 0 2px var(--gold-2), 0 4px 8px rgba(0, 0, 0, .35); }
+.kz-play.can:hover .kz-card { transform: translateY(-10px); }
+.kz-play:focus { outline: none; }
+.kz-play:focus-visible .kz-card { transform: translateY(-10px); outline: 3px solid var(--gold); outline-offset: 2px; }
+.kz-hand.wait .kz-play { pointer-events: none; }
+.kz-empty { margin: 10px 0; color: var(--muted); color: color-mix(in srgb, var(--muted) 85%, var(--ink)); }
+.kz-slot.land, .kz-what.land { animation: kz-land .35s both; }
+@keyframes kz-land { from { opacity: 0; transform: translateY(-14px) scale(.92); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { .kz-slot.land, .kz-what.land { animation-duration: .01s; } }
+
 /* ---------- Vadamvali ---------- */
 .vv { width: min(680px, 97vw); text-align: center; }
 .vv-teams { display: flex; justify-content: space-between; font-weight: 700; margin-bottom: 6px; padding: 0 4px; }
