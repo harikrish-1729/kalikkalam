@@ -18,7 +18,7 @@ It's a static website (plain HTML, CSS and JavaScript, no build step), so it can
 | Dots and Boxes | Turn-based |
 | Pallanguzhi (പല്ലാങ്കുഴി): the traditional pit-and-seed game | Turn-based |
 | Aadu Puli (ആടുപുലി): goats and tigers | Turn-based |
-| Kazhutha (കഴുത): the Kerala card game. Follow suit or cut (vettu); the last one holding cards is the Kazhutha. You and a friend play with 2, 3 or 4 computer players, or on your own. Can be shown in English or Malayalam | Cards, 1 or 2 players |
+| Kazhutha (കഴുത): the Kerala card game. Follow suit or cut (vettu); the last one holding cards is the Kazhutha. You and a friend play with 2, 3 or 4 computer players, or on your own, at Easy, Medium or Hard. Can be shown in English or Malayalam | Cards, 1 or 2 players |
 | Vadamvali (വടംവലി): the Onam tug of war | Real-time |
 
 Every room keeps score across rounds, and the player who starts swaps each round. The rules for each game are under "How to play" on its page.
@@ -90,7 +90,7 @@ GitHub Pages is free for public repositories. A private repository needs a paid 
 
 - Starting a game creates a room in the database with a random 5-character code (letters and digits that can't be confused, such as no `O`/`0` or `I`/`1`).
 - Each move is added to the room's move list. Both browsers replay the same moves through the same rules (`js/games/*.js`), so both players always see the same board. Card shuffles use a shared random seed.
-- Kazhutha's computer players play inside the game's rules (`js/games/kazhutha.js`): after each move, the rules play the computer's cards until it's a person's turn. Every browser works out the same table, so no extra data is stored. The computer only uses its own cards and what has been played.
+- Kazhutha's computer players play inside the game's rules (`js/games/kazhutha.js`): after each move, the rules play the computer's cards until it's a person's turn. Every browser works out the same table, so no extra data is stored. The computer only uses its own cards and what has been played. Easy often plays any card, Medium plays carefully, and Hard counts the cards still out and guesses when a vettu is coming.
 - Vadamvali, the real-time game, also shares each player's tap count live. The first player's browser decides the winner and records it, so both screens agree.
 - If you close the tab and open the room link again on the same device, you get your seat back. A signed-in player gets their seat back on any device, and finds the game under **Continue playing** on the home page.
 - Games with options (Guess the Movie, Kazhutha) show a setup screen first. The choices are saved as the room's first move. A guest's single-player game stays in their browser and never touches the database; a signed-in player's is saved online so it can be carried on anywhere.

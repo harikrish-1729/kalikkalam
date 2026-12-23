@@ -18,6 +18,7 @@ const short = (c) => `${FACE[rankOf(c)] || rankOf(c)}${SUITS[suitOf(c)]}`;
 const isRed = (c) => suitOf(c) % 2 === 1;
 
 const BOT_COUNTS = [2, 3, 4];
+const LEVELS = ['easy', 'medium', 'hard'];
 const BOTS = ['Appu', 'Ammini', 'Kuttan', 'Pappan'];
 const STEP_MS = 450; // the computer's cards land one after another, this far apart
 const LOG_MAX = 12;
@@ -62,6 +63,8 @@ const STR = {
     roundBefore: 'Round before',
     dirMine: 'Play goes left to right, then back to you.',
     dirAll: 'Play goes left to right.',
+    level: { easy: 'Easy', medium: 'Medium', hard: 'Hard' },
+    levelLine: (name) => `Computer: ${name}`,
     starts: (who, me) => `${who} ${me ? 'start' : 'starts'} the round.`,
     cutLine: (cutter, card, picker, me, n) => `${cutter} cut with ${card}: ${picker} ${me ? 'pick' : 'picks'} up ${n} cards.`,
     clearLine: (who) => `Everyone followed suit, so the cards are put aside. ${who} played highest.`,
@@ -89,9 +92,14 @@ const STR = {
       mode: 'Who’s playing', duo: 'Two friends', duoNote: 'Each on your own phone', solo: 'Just me', soloNote: 'Against the computer',
       bots: 'Computer players',
       botsHelp: 'With a friend, that makes a table of 4, 5 or 6. On your own, 3, 4 or 5.',
+      level: 'Difficulty',
+      easyNote: 'Plays like a beginner',
+      mediumNote: 'Plays carefully',
+      hardNote: 'Counts the cards',
     },
     rules: [
       'All 52 cards are dealt out. You and your friend each play your own hand; 2, 3 or 4 computer players (your choice) play the other seats.',
+      'Pick how well the computer plays: Easy plays like a beginner, Medium plays carefully, and Hard keeps track of every card played and who has run out of a suit.',
       'In the first game, whoever has the Ace of spades starts by playing it. After that, the last game’s Kazhutha starts.',
       'Everyone plays one card in turn, and must follow the suit that was led if they can. Ace is high, 2 is low.',
       'If everyone follows suit, the cards are put aside and whoever played the highest card starts the next round.',
@@ -119,6 +127,8 @@ const STR = {
     roundBefore: 'അതിനു മുമ്പുള്ളത്',
     dirMine: 'കളി ഇടത്തുനിന്ന് വലത്തോട്ട്, പിന്നെ നിങ്ങളിലേക്ക്.',
     dirAll: 'കളി ഇടത്തുനിന്ന് വലത്തോട്ട്.',
+    level: { easy: 'എളുപ്പം', medium: 'ഇടത്തരം', hard: 'കടുപ്പം' },
+    levelLine: (name) => `കമ്പ്യൂട്ടർ: ${name}`,
     starts: (who, me) => (me ? 'നിങ്ങൾ റൗണ്ട് തുടങ്ങൂ.' : `${who} റൗണ്ട് തുടങ്ങും.`),
     cutLine: (cutter, card, picker, me, n) => `${cutter} ${card} കൊണ്ട് വെട്ടി: ${picker} ${n} കാർഡുകൾ എടുത്തു.`,
     clearLine: (who) => `എല്ലാവരും അതേ തരം ഇട്ടു, കാർഡുകൾ മാറ്റിവെച്ചു. ഏറ്റവും വലിയ കാർഡ് ഇട്ടത്: ${who}.`,
@@ -146,9 +156,14 @@ const STR = {
       mode: 'ആരൊക്കെ കളിക്കുന്നു', duo: 'രണ്ട് സുഹൃത്തുക്കൾ', duoNote: 'ഓരോരുത്തരും സ്വന്തം ഫോണിൽ', solo: 'ഞാൻ മാത്രം', soloNote: 'കമ്പ്യൂട്ടറിനോട്',
       bots: 'കമ്പ്യൂട്ടർ കളിക്കാർ',
       botsHelp: 'സുഹൃത്തിനൊപ്പമാണെങ്കിൽ ആകെ 4, 5 അല്ലെങ്കിൽ 6 പേർ. തനിച്ചാണെങ്കിൽ 3, 4 അല്ലെങ്കിൽ 5.',
+      level: 'കാഠിന്യം',
+      easyNote: 'തുടക്കക്കാരനെപ്പോലെ കളിക്കും',
+      mediumNote: 'ശ്രദ്ധിച്ച് കളിക്കും',
+      hardNote: 'കാർഡുകൾ എണ്ണി കളിക്കും',
     },
     rules: [
       'എല്ലാ 52 കാർഡുകളും എല്ലാവർക്കുമായി വീതിക്കും. നിങ്ങളും സുഹൃത്തും സ്വന്തം കാർഡുകൾ കളിക്കും; ബാക്കി സീറ്റുകളിൽ നിങ്ങൾ തിരഞ്ഞെടുക്കുന്ന 2, 3 അല്ലെങ്കിൽ 4 കമ്പ്യൂട്ടർ കളിക്കാർ.',
+      'കമ്പ്യൂട്ടർ എത്ര നന്നായി കളിക്കണമെന്ന് തിരഞ്ഞെടുക്കാം: എളുപ്പം തുടക്കക്കാരനെപ്പോലെ, ഇടത്തരം ശ്രദ്ധിച്ച്, കടുപ്പം ഇട്ട ഓരോ കാർഡും ആരുടെ കൈയിൽ ഏത് തരം തീർന്നു എന്നും ഓർത്തുവെച്ച്.',
       'ആദ്യ കളിയിൽ ഇസ്പേഡ് ഏസ് (A♠) കൈയിലുള്ളയാൾ അതിട്ട് തുടങ്ങും. പിന്നീടുള്ള കളികൾ കഴിഞ്ഞ കളിയിലെ കഴുത തുടങ്ങും.',
       'ഓരോരുത്തരും ഊഴമനുസരിച്ച് ഓരോ കാർഡ് ഇടും. ആദ്യം ഇട്ട കാർഡിന്റെ അതേ തരം (♠ ♥ ♣ ♦) കൈയിലുണ്ടെങ്കിൽ അതുതന്നെ ഇടണം. ഏസ് ആണ് ഏറ്റവും വലുത്, 2 ഏറ്റവും ചെറുത്.',
       'എല്ലാവരും അതേ തരം ഇട്ടാൽ ആ കാർഡുകൾ മാറ്റിവെക്കും. ഏറ്റവും വലിയ കാർഡ് ഇട്ടയാൾ അടുത്ത റൗണ്ട് തുടങ്ങും.',
@@ -188,7 +203,7 @@ function startTrick(s, leader) {
 }
 
 /** The cards player p may play now. */
-function legal(s, p) {
+export function legal(s, p) {
   const hand = s.hands[p];
   if (!s.trick.length) return s.ace ? hand.filter((c) => c === ACE_OF_SPADES) : hand.slice();
   const follow = hand.filter((c) => suitOf(c) === s.led);
@@ -257,8 +272,13 @@ function endTrick(s, cutter) {
   startTrick(s, top.p);
 }
 
-/** The computer's choice. It only uses its own cards and what everyone has seen played. */
-export function botCard(s, p) {
+// ---------- How the computer chooses a card ----------
+// Every level only uses its own cards and what everyone at the table has seen: the cards played, the
+// cards put aside, and who has shown they're out of a suit. And every choice is worked out from the
+// game's state alone (no clock, no Math.random), so every browser makes the very same choice.
+
+/** Medium: sensible, careful play. (This was the only level before levels were added.) */
+function steadyCard(s, p) {
   const ok = legal(s, p);
   if (ok.length === 1) return ok[0];
   const hand = s.hands[p];
@@ -286,6 +306,116 @@ export function botCard(s, p) {
   const high = Math.max(...s.trick.filter((t) => suitOf(t.c) === s.led).map((t) => rankOf(t.c)));
   const under = ok.filter((c) => rankOf(c) < high);
   return under.length ? under[under.length - 1] : ok[0];
+}
+
+/** A number from 0 to 1 that depends only on the game so far, the same in every browser. */
+function chance(s, p) {
+  let x = Math.imul(s.seed ^ (s.k * 0x9e3779b1), 0x85ebca6b) ^ Math.imul(p + 1, 0xc2b2ae35);
+  x = Math.imul(x ^ (x >>> 15), 0x2c1b3c6d);
+  x = Math.imul(x ^ (x >>> 12), 0x297a2d39);
+  return ((x ^ (x >>> 15)) >>> 0) / 4294967296;
+}
+
+/** Easy: a beginner. Often plays whatever card comes to hand, and doesn't watch for a vettu. */
+function easyCard(s, p) {
+  const ok = legal(s, p);
+  if (ok.length === 1) return ok[0];
+  const r = chance(s, p);
+  if (r < EASY_CARELESS) return ok[Math.floor((r / EASY_CARELESS) * ok.length)];
+  return steadyCard(s, p);
+}
+
+/**
+ * Hard: counts cards. It works out which cards are still in other hands (anyone could, from what has
+ * been played and put aside; which hand each one is in stays hidden), guesses how likely a vettu is,
+ * leads into a player who is out of a suit when someone else will be caught, and sheds its dangerous
+ * high cards when it's safe.
+ */
+function sharpCard(s, p) {
+  const ok = legal(s, p);
+  if (ok.length === 1) return ok[0];
+  const hand = s.hands[p];
+  const after = s.order.slice(s.order.indexOf(p) + 1); // still to play in this round, in order
+  const unseen = [];
+  s.hands.forEach((hd, q) => { if (q !== p) unseen.push(...hd); });
+  const unseenOf = (u) => unseen.filter((c) => suitOf(c) === u);
+  const mineOf = (u) => hand.filter((c) => suitOf(c) === u);
+  const isVoid = (q, u) => (s.voids[q] & (1 << u)) !== 0;
+  // How likely it is that nobody in `players` is out of suit u (a rough guess, from hand sizes alone).
+  const allFollow = (players, u) => {
+    const total = unseen.length;
+    const have = unseenOf(u).length;
+    let pr = 1;
+    for (const q of players) {
+      if (isVoid(q, u)) return 0;
+      // The chance a hand of this size has none of the `have` cards: (total-have choose n) / (total choose n).
+      let none = 1;
+      for (let i = 0; i < s.hands[q].length; i++) none *= Math.max(0, total - have - i) / (total - i);
+      pr *= 1 - none;
+    }
+    return pr;
+  };
+
+  if (!s.trick.length) {
+    // Leading. Score each suit by its lowest card.
+    const opp = s.order.slice(1);
+    let best = null;
+    for (let u = 0; u < 4; u++) {
+      const mine = mineOf(u);
+      if (!mine.length) continue;
+      const c = mine[0];
+      const out = unseenOf(u);
+      const below = out.filter((x) => rankOf(x) < rankOf(c)).length;
+      const firstVoid = opp.findIndex((q) => isVoid(q, u));
+      let score;
+      if (!out.length) score = -1000; // nobody else has this suit: the next player cuts and I pick up
+      else if (firstVoid === 0) score = -500; // the next player is out of it and cuts my card at once
+      else if (firstVoid > 0) {
+        // Attack: the players before the one who's out must follow, and the highest of them picks up.
+        score = below === 0 ? 300 + firstVoid * 10 : 40 - below * 15;
+      } else {
+        // Nobody known to be out: lead a low card from a suit the others are likely to follow.
+        score = 100 + allFollow(opp, u) * 100 - below * 8 + mine.length;
+      }
+      if (!best || score > best.score) best = { score, c };
+    }
+    return best.c;
+  }
+
+  const led = s.led;
+  if (suitOf(ok[0]) !== led) {
+    // Vettu. Throw the most dangerous card: high, the best left of its suit, or the last of a suit
+    // (which leaves this player free to cut that suit later).
+    let best = null;
+    for (const c of ok) {
+      const u = suitOf(c);
+      const higher = unseenOf(u).filter((x) => rankOf(x) > rankOf(c)).length;
+      const score = rankOf(c) * 2 + (higher === 0 ? 6 : 0) - higher + (mineOf(u).length === 1 ? 5 : 0);
+      if (!best || score > best.score) best = { score, c };
+    }
+    return best.c;
+  }
+
+  const high = Math.max(...s.trick.filter((t) => suitOf(t.c) === led).map((t) => rankOf(t.c)));
+  const under = ok.filter((c) => rankOf(c) < high);
+  const top = ok[ok.length - 1];
+  if (!after.length) return top; // last to play: nobody can cut now, so shed the highest card
+  const safe = allFollow(after, led);
+  // Nearly sure everyone after will follow: shed the highest card, even if it leads the next round.
+  if (safe >= HARD_SHED) return top;
+  if (under.length) return under[under.length - 1]; // stay under the top card, shedding the biggest that does
+  // Every card is over the top. If a vettu is sure, play the lowest so someone after may still go higher.
+  return safe <= 0 ? ok[0] : safe >= HARD_RISK ? top : ok[0];
+}
+
+const PLAYERS = { easy: easyCard, medium: steadyCard, hard: sharpCard };
+const EASY_CARELESS = 0.7;
+const HARD_SHED = 0.85;
+const HARD_RISK = 0.6;
+
+/** The computer's choice for player p, at the table's level (medium for rooms made before levels). */
+export function botCard(s, p, level = s.level) {
+  return (PLAYERS[level] || steadyCard)(s, p);
 }
 
 /** Let the computer play until it's a person's turn or the game is over. */
@@ -326,6 +456,10 @@ function options() {
       choices: BOT_COUNTS.map((v) => ({ v, label: String(v) })),
       help: o.botsHelp,
     },
+    {
+      key: 'level', label: o.level, default: 'medium',
+      choices: LEVELS.map((v) => ({ v, label: T().level[v], note: o[`${v}Note`] })),
+    },
   ];
 }
 
@@ -360,13 +494,15 @@ export default {
     const n = (solo ? 1 : 2) + (BOT_COUNTS.includes(opts.bots) ? opts.bots : 2);
     const { seats, names } = seating(n, solo);
     const deck = shuffle([...Array(52).keys()], rng);
+    const level = LEVELS.includes(opts.level) ? opts.level : 'medium';
+    const seed = Math.floor(rng() * 2 ** 31); // drawn after the deal, so the deal is the same as before levels
     const hands = Array.from({ length: n }, () => []);
     deck.forEach((c, i) => hands[i % n].push(c));
     hands.forEach(sortHand);
     // The first game opens with the Ace of spades; after that, last game's Kazhutha leads.
     const opener = prev && prev.n === n && prev.donkey != null ? prev.donkey : null;
     const s = {
-      n, solo, seats, names, hands,
+      n, solo, seats, names, hands, level, seed,
       ace: opener == null,
       order: [], trick: [], led: null, turn: null,
       hist: [], out: [], donkey: null,
@@ -470,7 +606,7 @@ export default {
   },
 
   // For the "Continue playing" list, which is in English.
-  progress: (s) => STR.en.progress(holding(s).length, s.n),
+  progress: (s) => `${STR.en.progress(holding(s).length, s.n)} · ${STR.en.level[s.level] || 'Medium'}`,
 
   note(s, ctx) {
     if (ctx.seat == null || !ctx.ready) return null;
@@ -573,7 +709,8 @@ export default {
 
     el.replaceChildren(h('div', { class: 'kz' },
       h('div', { class: 'kz-seats' + (me >= 0 ? '' : ' all') }, (me >= 0 ? ring.slice(1) : ring).map(seatBox)),
-      h('p', { class: 'kz-dir' }, me >= 0 ? t.dirMine : t.dirAll),
+      h('p', { class: 'kz-dir' }, me >= 0 ? t.dirMine : t.dirAll, ' ',
+        h('span', { class: 'kz-level' }, t.levelLine(t.level[s.level] || t.level.medium))),
       h('div', { class: 'kz-felt' }, trick, recent.map(lastLine)),
       hand));
   },
