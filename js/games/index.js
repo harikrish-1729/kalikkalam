@@ -5,6 +5,7 @@
 //   options?[], prepare?(opts), soloOver?(state), roundWord? -> games with a setup screen (see movies/)
 //   result?(ended, seat, names, solo) -> { kind: 'win' | 'lose' | 'draw', sub } for the end-of-game popup
 //   soloStats?(list)       -> the dashboard's line about this game's solo results
+//   soloScore?(entry)      -> how one solo result reads in the dashboard's recent list
 //   apply(state, move, by) -> the new state, or null if the move isn't allowed
 //   status(state)          -> { over, winner: 0 | 1 | null, turn: 0 | 1 | null }
 //   render(el, state, ctx) -> draws the board into `el`; ctx.send(move) plays a move
@@ -25,7 +26,8 @@ import aadupuli from './aadupuli.js';
 import vadamvali from './vadamvali.js';
 import movies from './movies/index.js';
 import kazhutha from './kazhutha.js';
+import ipl from './ipl/index.js';
 
-export const GAMES = [movies, memory, word, tictactoe, ultimate, connect4, checkers, dots, pallanguzhi, aadupuli, kazhutha, vadamvali];
+export const GAMES = [movies, ipl, memory, word, tictactoe, ultimate, connect4, checkers, dots, pallanguzhi, aadupuli, kazhutha, vadamvali];
 
 export const byId = (id) => GAMES.find((g) => g.id === id) || null;
