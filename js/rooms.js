@@ -31,7 +31,11 @@ export function seatOf(room, id, uid = null) {
  * `lastBy` is the seat that made the last move. `ended` lists every finished round: its winner (null for a draw), when it ended,
  * and the game's own summary of it (Guess the Movie: the points).
  */
-export function replay(game, room) {
+export function replay(game, room, safe = false) {
+  // Moves are tried on a copy, so a refused move can't leave the board half changed. A game that promises never to
+  // change the state when it refuses a move (inPlace) skips the copy; if one of its moves ever throws, start again
+  // the careful way.
+  const inPlace = !safe && game.inPlace === true;
   const moves = movesOf(room);
   const opts = roomOpts(game, moves);
   let round = 0;
@@ -55,8 +59,9 @@ export function replay(game, room) {
     if (game.status(st).over) continue;
     let next = null;
     try {
-      next = game.apply(structuredClone(st), m, m.by);
+      next = game.apply(inPlace ? st : structuredClone(st), m, m.by);
     } catch (e) {
+      if (inPlace) return replay(game, room, true);
       console.warn('Ignoring a move that could not be applied', m, e);
     }
     if (!next) continue;

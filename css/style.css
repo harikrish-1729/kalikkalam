@@ -766,7 +766,9 @@ dialog.linkbox .row { justify-content: flex-end; margin-top: 12px; }
 .ipl-act { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 .ipl-speed { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding-top: 8px; border-top: 1px dashed var(--line); }
 .ipl-speed .btn.on { border-color: var(--gold); box-shadow: 0 0 0 2px var(--gold-2); }
-.ipl-clock { font-weight: 700; font-variant-numeric: tabular-nums; }
+.ipl-clock, .ipl-clock2 { font-weight: 700; font-variant-numeric: tabular-nums; }
+.ipl-wait { font-weight: 400; }
+.ipl-away { margin: 0; padding: 8px 12px; border-radius: var(--r); border: 1px solid var(--gold); background: var(--paper); background: color-mix(in srgb, var(--gold) 15%, var(--paper)); }
 .btn.small { padding: 5px 10px; font-size: .85rem; }
 .ipl-cols { display: grid; gap: 12px; grid-template-columns: minmax(0, 1fr); }
 @media (min-width: 720px) { .ipl-cols { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } }

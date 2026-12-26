@@ -7,6 +7,8 @@
 //   soloStats?(list)       -> the dashboard's line about this game's solo results
 //   soloScore?(entry)      -> how one solo result reads in the dashboard's recent list
 //   apply(state, move, by) -> the new state, or null if the move isn't allowed
+//   inPlace?               -> true if apply never changes the state when it refuses a move: the replay then skips
+//                            copying the state before every move (worth it for big states, such as IPL Auction's)
 //   status(state)          -> { over, winner: 0 | 1 | null, turn: 0 | 1 | null }
 //   render(el, state, ctx) -> draws the board into `el`; ctx.send(move) plays a move
 //   roles?(state), score?(state), note?(state, ctx), overNote?(state, ctx)

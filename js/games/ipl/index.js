@@ -1,7 +1,7 @@
 import { h } from '../../ui.js';
 import { PLAYERS, STATS_SOURCE } from './players.js';
 import {
-  TEAMS, SETS, ROLE_NAME, SQUAD, QUOTA, XI_OVERSEAS, SERIES_WINS, CLOCK_MS, SKIP_N,
+  TEAMS, SETS, ROLE_NAME, SQUAD, QUOTA, XI_OVERSEAS, SERIES_WINS, CLOCK_MS, SKIP_N, AWAY_AFTER,
   typeOf, isKeeper, setOf, increment, money, catchRate, batOK, bowlOK,
   newAuction, settle, auctionMove, mustChoose, canBuy, chance, skipping, buzz,
   okXI, playMatch, bestXI, bestChange, counterXI, judge,
@@ -84,7 +84,8 @@ function seriesMove(s, m, seat) {
     if (g.xi[0] && g.xi[1]) {
       g.phase = 'change';
       if (!s.duo) {
-        const c = bestChange(squadOf(s, s.mine[1]), g.xi[1], g.xi[0], g.toss, 1);
+        // The computer usually makes the change that helps it most, but a third of the time it keeps faith with its XI.
+        const c = chance(s.seed, 94, s.series.no) < 0.35 ? { out: -1, in: -1 } : bestChange(squadOf(s, s.mine[1]), g.xi[1], g.xi[0], g.toss, 1);
         g.ch[1] = { out: c.out, in: c.in };
       }
     }
@@ -139,6 +140,8 @@ export default {
   type: 'Auction · 1 or 2 players',
   blurb: 'Build a squad from 200 real IPL players with ₹50 crore, then beat your friend on real batting and bowling numbers.',
   roundWord: 'Season',
+  // apply never changes the state when it refuses a move (checked by tests), so rooms.js needn't copy it for every move.
+  inPlace: true,
   againLabel: 'New season',
   options: OPTIONS,
   rules: [
@@ -146,7 +149,7 @@ export default {
     'The 200 players come up in a random order, new every auction. Each has a base price by set: Marquee legends ₹2 crore, Set A (the best, then and now) ₹1 crore, Set B ₹50 lakh, Set C ₹30 lakh, Set D and the uncapped players ₹20 lakh.',
     'The computer’s teams have moods that change as the auction goes on. Some players start a bidding war, some leave the room cold and go cheap, a team may jump the price, and a team lying low can come in just as the hammer falls. The talk in the room is usually right about who is keen, but not always.',
     'Each team buys exactly 15: 5 from overseas, 2 uncapped Indians and 8 capped Indians, with at least 2 wicket-keepers. Players nobody buys come back at the end for ₹20 lakh, and any places still empty are filled at ₹20 lakh.',
-    `Bid, pass, or set "bid up to" a price and the bidding is done for you. "Skip ${SKIP_N} players" passes on the next ${SKIP_N}, and "Auto-bid" lets the computer bid for your team, which finishes the auction fast. With a friend, you have ${CLOCK_MS / 1000} seconds to choose.`,
+    `Bid, pass, or set "bid up to" a price and the bidding is done for you. "Skip ${SKIP_N} players" passes on the next ${SKIP_N}, and "Auto-bid" lets the computer bid for your team, which finishes the auction fast. With a friend, you have ${CLOCK_MS / 1000} seconds to choose; if your time runs out ${AWAY_AFTER === 2 ? 'twice' : `${AWAY_AFTER} times`} in a row, the computer bids for you until you’re back.`,
     'Then a best-of-5 series between your two teams. Both pick a playing XI in batting order 1 to 11 (at most 4 overseas, at least 1 keeper), kept secret until the toss.',
     'At the toss both XIs are shown, and each side may change one player, still in secret. On your own, the computer studies the XI you played last time and picks its next XI to beat it, so keep it guessing.',
     'Position 1 plays position 1, and so on. Two batters: batting average, then strike rate. Two bowlers: bowling average, then bowling strike rate. Two keepers: catches a match, then batting average. Two all-rounders: whoever is better on more of batting average, batting strike rate, bowling average and bowling strike rate. Different roles: batting for positions 1–7, bowling for 8–11.',
@@ -154,17 +157,18 @@ export default {
     'All numbers are real IPL career stats (2008–2026). Batting counts after 10 innings and 100 runs, bowling after 10 wickets. "Start over" begins a fresh auction at any time.',
   ],
 
-  init(rng, first, opts = {}) {
+  init(rng, first, opts = {}, prev = null) {
     const seed = Math.floor(rng() * 2 ** 31);
     const duo = opts.mode !== 'solo';
     const team = TEAM_INDEX[opts.team] ?? 0;
     const s = freshState(seed, duo, [team, null], 0);
+    if (duo && prev && Number.isInteger(prev.mine?.[1])) s.lastTeam = prev.mine[1]; // shown in the team picker
     if (!duo) settle(s, 0);
     return s;
   },
 
   apply(s, m, by) {
-    if (!m || typeof m.t !== 'string' || (by === 1 && !s.duo)) return null;
+    if (!m || typeof m.t !== 'string' || (by !== 0 && by !== 1) || (by === 1 && !s.duo)) return null;
     const at = Number(m.at) || 0;
     if (m.t === 'reset') {
       if (s.phase === 'teams') return null;
@@ -242,7 +246,8 @@ export default {
   },
   soloStats(list) {
     const won = list.filter((g) => g.mine >= SERIES_WINS).length;
-    return `IPL Auction against the computer: ${list.length} season${list.length === 1 ? '' : 's'}, won the series ${won === 1 ? 'once' : `${won} times`}.`;
+    const wins = won === 0 ? 'no series won yet' : `won the series ${won === 1 ? 'once' : `${won} times`}`;
+    return `IPL Auction against the computer: ${list.length} season${list.length === 1 ? '' : 's'}, ${wins}.`;
   },
 
   soloOver(s) {
@@ -570,32 +575,42 @@ function auctionView(el, s, ctx) {
     if (!f.live) {
       main = h('div', { class: 'ipl-act' },
         h('p', { class: 'ipl-msg' }, f.sold ? 'Next player coming up…' : 'Bidding…'),
-        h('button', { class: 'btn small', onclick: () => catchUp(el) }, 'Skip ahead'));
+        h('button', { class: 'btn small', 'data-k': 'ahead', onclick: () => catchUp(el) }, 'Skip ahead'));
     } else if (s.auto[seat]) main = h('p', { class: 'ipl-msg' }, `Auto-bid is on: the computer is bidding for ${TEAMS[t].name}.`);
     else if (lot.lead === t) main = h('p', { class: 'ipl-msg good' }, `You lead at ${money(lot.price)}.`, lot.max[seat] > lot.price ? ` You’ll go up to ${money(lot.max[seat])}.` : '');
     else if (choose) {
       main = h('div', { class: 'ipl-act' },
-        h('button', { class: 'btn primary', onclick: () => send({ t: 'bid' }) }, `Bid ${money(price)}`),
-        ups.map((x) => h('button', { class: 'btn', onclick: () => send({ t: 'max', v: x }), title: 'Keep bidding for me up to this price' }, `Up to ${money(x)}`)),
-        h('button', { class: 'btn', onclick: () => send({ t: 'pass' }) }, 'Pass'),
+        h('button', { class: 'btn primary', 'data-k': 'bid', onclick: () => send({ t: 'bid' }) }, `Bid ${money(price)}`),
+        ups.map((x) => h('button', { class: 'btn', 'data-k': `up${x}`, onclick: () => send({ t: 'max', v: x }), title: 'Keep bidding for me up to this price' }, `Up to ${money(x)}`)),
+        h('button', { class: 'btn', 'data-k': 'pass', onclick: () => send({ t: 'pass' }) }, 'Pass'),
         s.duo ? h('span', { class: 'ipl-clock', 'aria-live': 'off' }, '') : null);
-    } else main = h('p', { class: 'ipl-msg' }, whyNot(s, seat) || 'Waiting…');
+    } else {
+      const other = 1 - seat;
+      const waitFor = s.duo && mustChoose(s, other);
+      main = h('p', { class: 'ipl-msg' }, whyNot(s, seat) || (waitFor ? '' : 'Waiting…'),
+        waitFor ? h('span', { class: 'ipl-wait' }, ` Waiting for ${ctx.names[other]}… `, h('span', { class: 'ipl-clock2', 'aria-live': 'off' }, '')) : null);
+    }
     const skip = skipping(s, seat);
     controls = h('div', { class: 'ipl-controls' }, main,
       h('div', { class: 'ipl-speed' },
-        h('button', { class: 'btn small', onclick: () => send(skip ? { t: 'skip', off: true } : { t: 'skip' }), disabled: s.auto[seat] },
+        h('button', { class: 'btn small', 'data-k': 'skip', onclick: () => send(skip ? { t: 'skip', off: true } : { t: 'skip' }), disabled: s.auto[seat] },
           skip ? 'Stop skipping' : (s.round === 1 ? `Skip ${SKIP_N} players` : 'Skip the unsold players')),
-        h('button', { class: 'btn small' + (s.auto[seat] ? ' on' : ''), 'aria-pressed': String(!!s.auto[seat]), onclick: () => send({ t: 'auto', on: !s.auto[seat] }) },
+        h('button', { class: 'btn small' + (s.auto[seat] ? ' on' : ''), 'data-k': 'auto', 'aria-pressed': String(!!s.auto[seat]), onclick: () => send({ t: 'auto', on: !s.auto[seat] }) },
           s.auto[seat] ? 'Auto-bid: on (tap to stop)' : 'Auto-bid for me'),
         h('label', { class: 'ipl-quick' }, h('input', {
-          type: 'checkbox', checked: !quick(),
+          type: 'checkbox', 'data-k': 'quick', checked: !quick(),
           onchange: (e) => { try { localStorage.setItem(QUICK_KEY, e.target.checked ? '0' : '1'); } catch {} catchUp(el); },
         }), ' Show each bid'),
         h('span', { class: 'hint' }, s.auto[seat] ? '' : 'Auto-bid lets the computer buy for you and finishes the auction fast.')));
   }
 
+  const gone = s.duo ? [0, 1].filter((x) => x !== seat && s.auto[x] && (s.away || [0, 0])[x] >= AWAY_AFTER) : [];
   return h('div', { class: 'ipl-auction' },
     head,
+    gone.map((x) => h('p', { class: 'ipl-away', role: 'status' }, `${ctx.names[x]} seems to be away, so the computer is bidding for ${TEAMS[s.mine[x]].name} until they’re back.`)),
+    s.duo && me && s.auto[seat] && (s.away || [0, 0])[seat] >= AWAY_AFTER
+      ? h('p', { class: 'ipl-away', role: 'status' }, 'Your time ran out twice, so the computer has been bidding for you. Tap “Auto-bid: on” to bid yourself again.')
+      : null,
     h('div', { class: 'ipl-stage' }, card, bidBox(s, ctx, f)),
     controls,
     h('div', { class: 'ipl-cols' },
@@ -617,7 +632,7 @@ function teamPicker(s, ctx, mode) {
     h('div', { class: 'ipl-teamgrid' }, TEAMS.map((tm, i) => h('button', {
       class: 'btn ipl-teambtn', disabled: i === taken,
       onclick: () => ctx.send(mode === 'rival' ? { t: 'rival', i } : { t: 'team', i }),
-    }, teamTag(i), h('small', {}, i === taken ? `${tm.name} (taken)` : tm.name)))));
+    }, teamTag(i), h('small', {}, i === taken ? `${tm.name} (taken)` : mode === 'team' && i === s.lastTeam ? `${tm.name} (your team last season)` : tm.name)))));
 }
 
 // ----- the series -----
@@ -654,12 +669,19 @@ function xiBuilder(el, s, ctx) {
     h('ol', { class: 'ipl-xilist' }, list.map((p, i) => xiLine(p, i, h('span', { class: 'ipl-xibtns' },
       h('button', { class: 'btn small', 'aria-label': `Move ${PLAYERS[p].n} up`, disabled: i === 0, onclick: () => move(i, -1) }, '↑'),
       h('button', { class: 'btn small', 'aria-label': `Move ${PLAYERS[p].n} down`, disabled: i === list.length - 1, onclick: () => move(i, 1) }, '↓'),
-      h('button', { class: 'btn small', 'aria-label': `Drop ${PLAYERS[p].n}`, onclick: () => { list.splice(i, 1); redraw(); } }, '✕'))))),
+      h('button', { class: 'btn small', 'data-k': `drop${i}`, 'aria-label': `Drop ${PLAYERS[p].n}`, onclick: () => { list.splice(i, 1); redraw(); } }, '✕'))))),
     bench.length ? h('div', { class: 'ipl-bench' }, h('h4', {}, 'Bench'),
-      h('ul', {}, bench.map((p) => h('li', { class: 'ipl-xirow' },
+      h('ul', {}, bench.map((p, bi) => h('li', { class: 'ipl-xirow' },
         h('span', { class: 'ipl-n' }, PLAYERS[p].n, ' ', flag(PLAYERS[p]), h('small', {}, ` ${ROLE_SHORT[PLAYERS[p].r]} · ${statLine(PLAYERS[p])}`)),
-        h('button', { class: 'btn small', disabled: list.length >= 11, onclick: () => { list.push(p); redraw(); } }, 'Add'))))) : null,
-    h('button', { class: 'btn primary', disabled: !ok, onclick: () => ctx.send({ t: 'xi', x: hideXI(list) }) }, 'Lock in my XI'));
+        h('button', {
+          class: 'btn small',
+          'data-k': `add${bi}`,
+          'aria-label': `Add ${PLAYERS[p].n}`,
+          disabled: list.length >= 11 || (typeOf(p) === 'os' && os >= XI_OVERSEAS),
+          title: typeOf(p) === 'os' && os >= XI_OVERSEAS ? `You already have ${XI_OVERSEAS} overseas players` : null,
+          onclick: () => { list.push(p); redraw(); },
+        }, 'Add'))))) : null,
+    h('button', { class: 'btn primary', 'data-k': 'lock', disabled: !ok, onclick: () => ctx.send({ t: 'xi', x: hideXI(list) }) }, 'Lock in my XI'));
 }
 
 function matchTable(s, xa, xb, rows, seat) {
@@ -709,18 +731,18 @@ function changeBox(el, s, ctx) {
   return h('div', { class: 'ipl-change' },
     h('h4', {}, 'Your one change'),
     h('div', { class: 'ipl-chrow' },
-      h('label', {}, 'Take out ', h('select', { onchange: (e) => { st.out = Number(e.target.value); redraw(); } },
+      h('label', {}, 'Take out ', h('select', { 'data-k': 'out', onchange: (e) => { st.out = Number(e.target.value); redraw(); } },
         h('option', { value: '-1' }, '(nobody)'),
         xi.map((p, i) => h('option', { value: String(i), selected: st.out === i }, `${i + 1}. ${PLAYERS[p].n}`)))),
-      h('label', {}, 'Bring in ', h('select', { onchange: (e) => { st.in = Number(e.target.value); redraw(); } },
+      h('label', {}, 'Bring in ', h('select', { 'data-k': 'in', onchange: (e) => { st.in = Number(e.target.value); redraw(); } },
         h('option', { value: '-1' }, '(nobody)'),
         bench.map((p) => h('option', { value: String(p), selected: st.in === p }, `${PLAYERS[p].n} (${ROLE_SHORT[PLAYERS[p].r]})`))))),
     h('p', { class: 'hint' }, st.out >= 0 && st.in >= 0 && !legal
       ? 'That change would break the rules (at most 4 overseas, at least 1 keeper).'
       : `As it stands: ${TEAMS[s.mine[seat]].id} would win ${now.won[seat]}, ${s.duo ? ctx.names[1 - seat] : TEAMS[s.mine[1]].id} ${now.won[1 - seat]} (if they don’t change).`),
     h('div', { class: 'ipl-act' },
-      h('button', { class: 'btn primary', disabled: !(st.out >= 0 && st.in >= 0 && legal), onclick: () => ctx.send({ t: 'swap', out: st.out, in: st.in }) }, 'Make this change'),
-      h('button', { class: 'btn', onclick: () => ctx.send({ t: 'swap', out: -1 }) }, 'Keep my XI')));
+      h('button', { class: 'btn primary', 'data-k': 'make', disabled: !(st.out >= 0 && st.in >= 0 && legal), onclick: () => ctx.send({ t: 'swap', out: st.out, in: st.in }) }, 'Make this change'),
+      h('button', { class: 'btn', 'data-k': 'keep', onclick: () => ctx.send({ t: 'swap', out: -1 }) }, 'Keep my XI')));
 }
 
 function seriesView(el, s, ctx) {
@@ -742,7 +764,7 @@ function seriesView(el, s, ctx) {
     if (g.phase === 'change') {
       parts.push(h('h4', {}, 'The two XIs'), matchTable(s, g.xi[0], g.xi[1], null, seat));
       if (me && !g.ch[seat]) parts.push(changeBox(el, s, ctx));
-      else parts.push(h('p', { class: 'ipl-msg' }, me ? 'Your choice is in. Waiting for the other side.' : 'Both sides are making their change.'));
+      else parts.push(h('p', { class: 'ipl-msg' }, me ? `Your choice is in. Waiting for ${s.duo ? ctx.names[1 - seat] : TEAMS[s.mine[1]].id}…` : 'Both sides are making their change.'));
     } else {
       const r = g.res;
       const ch = [0, 1].map((x) => g.ch[x] && g.ch[x].out >= 0 ? `${TEAMS[s.mine[x]].id}: ${PLAYERS[g.xi[x][g.ch[x].out]].n} out, ${PLAYERS[g.ch[x].in].n} in` : `${TEAMS[s.mine[x]].id} kept their XI`);
@@ -760,6 +782,19 @@ function seriesView(el, s, ctx) {
   }
   parts.push(h('div', { class: 'ipl-cols' }, squadList(s, ta), squadList(s, tb)), allSquads(s));
   return h('div', {}, parts);
+}
+
+/** The control that has the keyboard focus, so a redraw can give it back (draw replaces every element). */
+function focusOf(el) {
+  const a = document.activeElement;
+  if (!a || a === el || !el.contains(a)) return null;
+  return { k: a.getAttribute('data-k'), tag: a.tagName, label: a.getAttribute('aria-label') || a.textContent };
+}
+function refocus(el, f) {
+  if (!f) return;
+  const hit = (f.k && el.querySelector(`[data-k="${f.k}"]`))
+    || [...el.querySelectorAll(f.tag)].find((x) => (x.getAttribute('aria-label') || x.textContent) === f.label);
+  if (hit && !hit.disabled) hit.focus({ preventScroll: true });
 }
 
 function draw(el) {
@@ -780,7 +815,9 @@ function draw(el) {
       onclick: () => { if (confirm('Start over with a fresh auction? This season’s squads and matches will be lost.')) ctx.send({ t: 'reset' }); },
     }, 'Start over') : null,
     h('span', { class: 'hint' }, ` ${s.resets ? `Started over ${s.resets === 1 ? 'once' : `${s.resets} times`}. ` : ''}${STATS_SOURCE}`));
+  const focus = focusOf(el);
   el.replaceChildren(h('div', { class: 'ipl' }, body, foot));
+  refocus(el, focus);
   schedule(el);
   tick(el);
 }
@@ -800,9 +837,11 @@ function tick(el) {
   const clock = el.querySelector('.ipl-clock');
   const mine = mustChoose(s, ctx.seat);
   if (clock) clock.textContent = mine ? `⏱ ${Math.max(0, Math.ceil(left / 1000))} s` : '';
+  const clock2 = el.querySelector('.ipl-clock2');
+  if (clock2) clock2.textContent = left > 0 ? `⏱ ${Math.ceil(left / 1000)} s` : 'moving on…';
   if (mine && left <= 0 && el.__autoKey !== key) {
     el.__autoKey = key;
-    ctx.send({ t: 'pass' });
+    ctx.send({ t: 'pass', idle: true });
   }
   const other = 1 - ctx.seat;
   if (mustChoose(s, other) && left < -4000 && el.__waitKey !== key) {

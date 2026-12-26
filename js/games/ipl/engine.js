@@ -25,6 +25,7 @@ export const XI_OVERSEAS = 4;
 export const SERIES_WINS = 3; // best of 5
 export const CLOCK_MS = 25000; // with a friend: time to bid or pass before your turn passes
 export const SKIP_N = 10; // "skip" passes on this many players
+export const AWAY_AFTER = 2; // a friend whose time runs out this many times in a row is put on auto-bid
 export const SETS = [
   { k: 'M', name: 'Marquee', base: 200, note: 'Legends' },
   { k: 'A', name: 'Set A', base: 100, note: 'The best, then and now' },
@@ -111,6 +112,7 @@ export function newAuction(seed, duo, mine) {
     li: -1, round: 1, queue: [], unsold: [],
     lot: null,
     auto: [false, false], skip: [-1, -1],
+    away: [0, 0], // timeouts in a row; after AWAY_AFTER the computer bids for that person
     recent: [],
     ev: 0, log: [],
     prev: null,
@@ -495,11 +497,24 @@ export function settle(s, at) {
   return s;
 }
 
+/** A friend's time ran out. After AWAY_AFTER in a row the computer bids for them, so the other person isn't kept waiting on every player. */
+function goneQuiet(s, seat) {
+  const away = s.away || (s.away = [0, 0]);
+  away[seat]++;
+  if (s.duo && away[seat] >= AWAY_AFTER && !s.auto[seat]) {
+    s.auto[seat] = true;
+    if (s.lot) s.lot.max[seat] = 0;
+    note(s, { kind: 'away', seat });
+  }
+}
+
 /** A person's move during the auction. Returns false if it isn't allowed now. */
 export function auctionMove(s, m, seat) {
   const lot = s.lot;
   const t = s.mine[seat];
   const at = Number(m.at) || 0;
+  const away = s.away || (s.away = [0, 0]);
+  if (m.idle && m.t !== 'pass') return false;
   switch (m.t) {
     case 'bid': {
       if (!lot || lot.lead === t || s.auto[seat]) return false;
@@ -522,6 +537,7 @@ export function auctionMove(s, m, seat) {
       if (!lot || lot.lead === t || lot.pass[seat] || s.auto[seat]) return false;
       lot.pass[seat] = true;
       lot.max[seat] = 0;
+      if (m.idle) goneQuiet(s, seat); // their own clock ran out
       break;
     case 'timeout': {
       // A friend who has gone quiet: once their time is well up, either player may move things on.
@@ -529,6 +545,7 @@ export function auctionMove(s, m, seat) {
       if (!lot || other < 0 || m.k !== lot.k || m.p !== lot.p || !lot.at || !at || at - lot.at < CLOCK_MS) return false;
       if (!mustChoose(s, other)) return false;
       lot.pass[other] = true;
+      goneQuiet(s, other);
       break;
     }
     case 'skip':
@@ -548,6 +565,7 @@ export function auctionMove(s, m, seat) {
     default:
       return false;
   }
+  if (m.t !== 'timeout' && !m.idle) away[seat] = 0; // they're here
   if (lot) lot.k++;
   return settle(s, at);
 }
@@ -673,7 +691,6 @@ export function bestXI(squad, avoid = []) {
   return xi;
 }
 
-/** The computer's one change after seeing the other XI: the swap that wins the most positions. */
 /** The computer's XI for the next match, worked out against the XI it last faced. It looks at its best XI, that XI
  * without each of its players in turn, and with neighbours in the order swapped; usually it takes the one that does
  * best, but now and then one of the next best, so it can't be read. */
@@ -696,10 +713,11 @@ export function counterXI(squad, theirs, seed, no) {
     scored.push({ xi, v: r.won[1] - r.won[0], tie: chance(seed, 97, no, i) });
   });
   scored.sort((a, b) => b.v - a.v || b.tie - a.tie);
-  const pick = chance(seed, 96, no) < 0.7 ? 0 : Math.floor(chance(seed, 95, no) * Math.min(3, scored.length));
+  const pick = chance(seed, 96, no) < 0.55 ? 0 : Math.floor(chance(seed, 95, no) * Math.min(4, scored.length));
   return scored[pick].xi;
 }
 
+/** The one change after seeing the other XI that wins the most positions (no change if none helps). */
 export function bestChange(squad, mine, theirs, toss, mySide) {
   const score = (xi) => {
     const r = mySide === 0 ? playMatch(xi, theirs, toss) : playMatch(theirs, xi, toss);
