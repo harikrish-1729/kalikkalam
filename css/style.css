@@ -858,6 +858,44 @@ dialog.ipl-pdlg .row { display: flex; justify-content: flex-end; margin-top: 10p
 .ipl-result { margin: 0; }
 .ipl-foot { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding-top: 6px; border-top: 1px solid var(--line); }
 .ipl-foot .hint { font-size: .78rem; }
+/* the league */
+.ipl-lgpick .ipl-teambtn { cursor: pointer; }
+.ipl-lgteam.on { border-color: var(--gold-d); background: var(--hilite); }
+.ipl-lgteam:has(input:disabled) { cursor: default; }
+.ipl-lgteam:has(input:focus-visible) { outline: 3px solid var(--gold-d); outline-offset: 2px; }
+.ipl-lgrow { display: flex; align-items: center; gap: 8px; }
+.ipl-lgrow input { width: 18px; height: 18px; margin: 0; accent-color: var(--gold-d); }
+.ipl-lgpick .ipl-act { display: flex; gap: 8px; margin: 10px 0 0; }
+.ipl-lgoffer { padding: 10px 14px; border: 1px dashed var(--line); border-radius: var(--r); background: var(--paper); }
+.ipl-lgoffer > summary { cursor: pointer; font-weight: 700; }
+.ipl-lgoffer .ipl-pick { border: 0; padding: 10px 0 0; background: none; }
+.ipl-lgmatch { display: grid; gap: 10px; padding: 12px 14px; border: 2px solid var(--gold); border-radius: var(--r); background: var(--paper); }
+.ipl-lgmatch h3 { margin: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.ipl-champ { margin: 0; padding: 10px 14px; border-radius: var(--r); font-size: 1.1rem; font-weight: 700; background: var(--hilite); border: 1px solid var(--gold-d); }
+.ipl-points { width: 100%; border-collapse: collapse; font-size: .88rem; background: var(--paper); border: 1px solid var(--line); border-radius: var(--r); }
+.ipl-points caption { text-align: left; font-weight: 700; padding: 0 0 6px; }
+.ipl-points th, .ipl-points td { padding: 6px 8px; border-bottom: 1px solid var(--line); text-align: left; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.ipl-points thead th { font-size: .78rem; color: var(--muted); }
+.ipl-points abbr { text-decoration: none; cursor: help; }
+.ipl-points tr.in4 td, .ipl-points tr.in4 th { background: var(--hover); }
+.ipl-points tr:nth-child(4).in4 td, .ipl-points tr:nth-child(4).in4 th { border-bottom: 2px solid var(--gold-d); }
+.ipl-points tr.mine td, .ipl-points tr.mine th { background: var(--p0-soft); }
+.ipl-points tr.mine th { box-shadow: inset 3px 0 0 var(--p0); }
+.ipl-points tr.mine1 td, .ipl-points tr.mine1 th { background: var(--p1-soft); }
+.ipl-points tr.mine1 th { box-shadow: inset 3px 0 0 var(--p1); }
+@media (max-width: 480px) { .ipl-points { font-size: .8rem; } .ipl-points th, .ipl-points td { padding: 5px 4px; } }
+.ipl-formcell { display: inline-flex; gap: 2px; vertical-align: middle; }
+.ipl-form { display: inline-grid; place-items: center; width: 1.35em; height: 1.35em; border-radius: 4px; font-size: .72rem; font-weight: 700; }
+.ipl-form.w { background: var(--leaf); color: var(--paper); }
+.ipl-form.l { background: var(--line); color: var(--ink); }
+.ipl-po { padding: 10px 14px; border: 1px solid var(--line); border-radius: var(--r); background: var(--paper); }
+.ipl-po h4 { margin: 0 0 6px; }
+.ipl-po ol { margin: 0; padding-left: 1.2em; display: grid; gap: 6px; }
+.ipl-po li { display: list-item; }
+.ipl-po li.live { font-weight: 600; }
+.ipl-po li.done { color: var(--ink); }
+.ipl-hist li.mine { font-weight: 600; }
+.ipl-hist details > summary, details.ipl-hist > summary { cursor: pointer; font-weight: 700; }
 
 /* ---------- Vadamvali ---------- */
 .vv { width: min(680px, 97vw); text-align: center; }

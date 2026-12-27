@@ -454,6 +454,9 @@ async function openRoom(code) {
         if (!solo) entry.theirs = e.summary.pts[1 - seat] || 0;
         entry.max = e.summary.max || 0;
       }
+      // A game can sum up the result in a few words of its own for the dashboard (IPL Auction's league finish).
+      const note = e.summary && Array.isArray(e.summary.notes) ? e.summary.notes[solo ? 0 : seat] : null;
+      if (typeof note === 'string' && note) entry.note = note.slice(0, 80);
       account.record(key, entry).catch((err) => {
         console.warn('Couldn’t save the result', err);
         recorded.delete(key);

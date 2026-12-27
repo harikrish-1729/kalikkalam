@@ -6,6 +6,7 @@ import {
   newAuction, settle, auctionMove, mustChoose, canBuy, chance, skipping, buzz,
   okXI, playMatch, bestXI, bestChange, counterXI, judge, rulesAt, EDGE,
 } from './engine.js';
+import { LEAGUE_MIN, STAGE_NAME, makeFixtures, newTable, standings, nextFixture, record, finish, finishWords, ordinal } from './league.js';
 
 // IPL Auction: ten franchises bid for 200 real players (the computer runs the teams nobody plays),
 // then the two sides play a best-of-5 series decided by the players' real IPL numbers.
@@ -24,11 +25,17 @@ function showXI(x) {
   }
 }
 
-const sideOf = (s, seat) => s.mine[seat];
 const squadOf = (s, t) => s.teams[t].squad;
 
-// The version of the match rules a series plays under (see rulesAt in engine.js): set when it starts, kept to the end.
-const rulesOf = (s) => (s.series && s.series.v) || 2;
+// The match being played lives in the series, or in the league when the players chose a league.
+const box = (s) => s.league || s.series;
+// The version of the match rules a series or league plays under (see rulesAt in engine.js): set when it starts, kept to the end.
+const rulesOf = (s) => (box(s) && box(s).v) || 2;
+/** The team on side k of the match being played: a league match names its two teams; a series is mine[0] v mine[1]. */
+const teamOn = (s, k) => { const g = box(s) && box(s).g; return g && g.teams ? g.teams[k] : s.mine[k]; };
+/** Whether a person (not the computer) picks for side k: side 0 is always seat 0's team, side 1 the friend's. */
+const humanSide = (s, teams, k) => (k === 0 ? teams[0] === s.mine[0] : !!s.duo && teams[1] === s.mine[1]);
+const human = (s, k) => humanSide(s, [teamOn(s, 0), teamOn(s, 1)], k);
 
 function startSeries(s, at) {
   s.phase = 'series';
@@ -54,6 +61,100 @@ function afterAuction(s, at) {
   else s.phase = 'rival';
 }
 
+// ----- the league (see league.js) -----
+
+/** A league match's two teams on their sides: seat 0's team on side 0, the friend's on side 1, so a seat's side is its number. */
+const arrange = (s, a, b) => (b === s.mine[0] || (s.duo && a === s.mine[1]) ? [b, a] : [a, b]);
+const hasHuman = (s, f) => [f.a, f.b].some((t) => t === s.mine[0] || (s.duo && t === s.mine[1]));
+
+/** Starting a league instead of the series: on your own once the auction is over, with a friend before match 1 begins. */
+function leagueMove(s, m, by, at) {
+  if (by !== 0 || !Array.isArray(m.teams)) return null;
+  if (s.phase === 'series') {
+    const se = s.series;
+    if (!s.duo || se.no !== 1 || se.history.length || !se.g || se.g.phase !== 'pick' || se.g.xi[0] || se.g.xi[1]) return null;
+  }
+  const teams = [...new Set(m.teams)];
+  if (teams.length !== m.teams.length || teams.length < LEAGUE_MIN || teams.length > TEAMS.length) return null;
+  if (!teams.every((t) => Number.isInteger(t) && TEAMS[t])) return null;
+  if (!teams.includes(s.mine[0]) || (s.duo && !teams.includes(s.mine[1]))) return null;
+  startLeague(s, teams.sort((a, b) => a - b), at);
+  return s;
+}
+
+function startLeague(s, teams, at) {
+  s.phase = 'league';
+  s.series = null;
+  s.league = {
+    v: rulesAt(at), teams, fx: makeFixtures(teams, s.seed), i: 0, no: 0, tab: newTable(teams),
+    res: [], last: {}, stage: 'league', po: [], top: null, champ: null, g: null,
+  };
+  leagueNext(s);
+}
+
+/** A computer team's XI against another computer team: its best, now and then resting a player for variety. */
+function cpuXI(s, t, salt) {
+  const L = s.league;
+  const squad = squadOf(s, t);
+  const base = bestXI(squad, [], L.v);
+  if (chance(s.seed, 171, salt, t) >= 0.4) return base;
+  const xi = bestXI(squad, [base[Math.floor(chance(s.seed, 172, salt, t) * base.length)]], L.v);
+  return okXI(squad, xi) ? xi : base;
+}
+
+/** Plays the matches between computer teams up to the next one a player is in, or to the end of the season. */
+function leagueNext(s) {
+  const L = s.league;
+  L.g = null;
+  for (let guard = 0; guard < 200; guard++) {
+    const f = nextFixture(L);
+    if (!f) { s.phase = 'over'; return; }
+    if (hasHuman(s, f)) { startLeagueMatch(s, f); return; }
+    const salt = 300 + L.res.length;
+    const xa = cpuXI(s, f.a, salt), xb = cpuXI(s, f.b, salt);
+    const res = playMatch(xa, xb, chance(s.seed, 173, salt) < 0.5 ? 0 : 1, L.v);
+    L.last[f.a] = xa;
+    L.last[f.b] = xb;
+    record(L, f.k, [f.a, f.b], res, s.seed);
+  }
+}
+
+function startLeagueMatch(s, f) {
+  const L = s.league;
+  L.no++;
+  const teams = arrange(s, f.a, f.b);
+  const g = { phase: 'pick', k: f.k, teams, xi: [null, null], ch: [null, null], toss: chance(s.seed, 199, L.no) < 0.5 ? 0 : 1, res: null };
+  for (const k of [0, 1]) {
+    if (humanSide(s, teams, k)) continue;
+    // As in a series, the computer picks its XI to beat the one its opponent played last.
+    const squad = squadOf(s, teams[k]);
+    const last = L.last[teams[1 - k]];
+    g.xi[k] = last ? counterXI(squad, last, s.seed, 500 + L.no, L.v) : bestXI(squad, [], L.v);
+  }
+  L.g = g;
+}
+
+function leagueFinish(s) {
+  const L = s.league;
+  const g = L.g;
+  const final = [0, 1].map((k) => {
+    const xi = g.xi[k].slice();
+    const c = g.ch[k];
+    if (c && c.out >= 0) xi[c.out] = c.in;
+    return xi;
+  });
+  g.final = final;
+  g.res = playMatch(final[0], final[1], g.toss, L.v);
+  g.phase = 'result';
+  g.teams.forEach((t, k) => { L.last[t] = final[k]; });
+  record(L, g.k, g.teams, g.res, s.seed);
+  const seats = [0, 1].filter((k) => humanSide(s, g.teams, k));
+  s.ev++;
+  s.log.push({ n: s.ev, kind: 'match', winner: seats.includes(g.res.winner) ? g.res.winner : -1, seats });
+  if (s.log.length > 12) s.log.shift();
+  if (L.stage === 'done') s.phase = 'over';
+}
+
 function finishMatch(s) {
   const se = s.series;
   const g = se.g;
@@ -64,6 +165,7 @@ function finishMatch(s) {
     return xi;
   });
   g.final = final;
+  se.last = final; // the next match's XI starts from these
   g.res = playMatch(final[0], final[1], g.toss, se.v);
   g.phase = 'result';
   se.wins[g.res.winner]++;
@@ -75,10 +177,12 @@ function finishMatch(s) {
 }
 
 function seriesMove(s, m, seat) {
-  const se = s.series;
+  const se = box(s);
   const g = se && se.g;
   if (!g) return null;
-  const squad = squadOf(s, sideOf(s, seat));
+  const league = !!s.league;
+  if (league && (m.t === 'xi' || m.t === 'swap') && !human(s, seat)) return null; // not this player's match
+  const squad = squadOf(s, teamOn(s, seat));
   if (m.t === 'xi') {
     if (g.phase !== 'pick' || g.xi[seat]) return null;
     const xi = showXI(m.x);
@@ -86,7 +190,13 @@ function seriesMove(s, m, seat) {
     g.xi[seat] = xi;
     if (g.xi[0] && g.xi[1]) {
       g.phase = 'change';
-      if (!s.duo) {
+      if (league) {
+        for (const k of [0, 1]) {
+          if (human(s, k)) continue;
+          const c = chance(s.seed, 194, se.no, k) < 0.35 ? { out: -1, in: -1 } : bestChange(squadOf(s, teamOn(s, k)), g.xi[k], g.xi[1 - k], g.toss, k, se.v);
+          g.ch[k] = { out: c.out, in: c.in };
+        }
+      } else if (!s.duo) {
         // The computer usually makes the change that helps it most, but a third of the time it keeps faith with its XI.
         const c = chance(s.seed, 94, s.series.no) < 0.35 ? { out: -1, in: -1 } : bestChange(squadOf(s, s.mine[1]), g.xi[1], g.xi[0], g.toss, 1, se.v);
         g.ch[1] = { out: c.out, in: c.in };
@@ -104,12 +214,13 @@ function seriesMove(s, m, seat) {
       if (!okXI(squad, xi)) return null;
       g.ch[seat] = { out, in: m.in };
     } else g.ch[seat] = { out: -1, in: -1 };
-    if (g.ch[0] && g.ch[1]) finishMatch(s);
+    if (g.ch[0] && g.ch[1]) (league ? leagueFinish : finishMatch)(s);
     return s;
   }
   if (m.t === 'next') {
-    if (g.phase !== 'result' || s.phase !== 'series') return null;
-    newMatch(s);
+    if (g.phase !== 'result' || s.phase !== (league ? 'league' : 'series')) return null;
+    if (league) leagueNext(s);
+    else newMatch(s);
     return s;
   }
   return null;
@@ -153,7 +264,8 @@ export default {
     'The computer’s teams have moods that change as the auction goes on. Some players start a bidding war, some leave the room cold and go cheap, a team may jump the price, and a team lying low can come in just as the hammer falls. The talk in the room is usually right about who is keen, but not always.',
     'Each team buys exactly 15: 5 from overseas, 2 uncapped Indians and 8 capped Indians, with at least 2 wicket-keepers. Players nobody buys come back at the end for ₹20 lakh, and any places still empty are filled at ₹20 lakh.',
     `Bid, pass, or set "bid up to" a price and the bidding is done for you. "Skip ${SKIP_N} players" passes on the next ${SKIP_N}, and "Auto-bid" lets the computer bid for your team, which finishes the auction fast. With a friend, you have ${CLOCK_MS / 1000} seconds to choose; if your time runs out ${AWAY_AFTER === 2 ? 'twice' : `${AWAY_AFTER} times`} in a row, the computer bids for you until you’re back.`,
-    'Then a best-of-5 series between your two teams. Both pick a playing XI in batting order 1 to 11 (at most 4 overseas, at least 1 keeper), kept secret until the toss.',
+    'Then a best-of-5 series between your two teams (on your own, against a computer team you choose). Or play a league: pick 4 to 10 teams, and each plays every other twice, with 2 points for a win. The table is sorted on points, then net positions (positions won minus lost). The top four go to IPL-style playoffs: 1st v 2nd in Qualifier 1, whose winner goes to the final and whose loser gets a second chance; 3rd v 4th in the Eliminator, whose loser is out; the Eliminator’s winner v Qualifier 1’s loser in Qualifier 2; then the Final for the cup. With a friend, the series starts by itself and the host can switch to a league before match 1 begins.',
+    'In every match, each side picks a playing XI in batting order 1 to 11 (at most 4 overseas, at least 1 keeper), kept secret until the toss. Drag players by the dots to set the order, or use the arrows. Your last XI is filled in for the next match.',
     'At the toss both XIs are shown, and each side may change one player, still in secret. On your own, the computer studies the XI you played last time and picks its next XI to beat it, so keep it guessing.',
     'Position 1 plays position 1, and so on. Two batters: strike rate and batting average; if they come out even (both almost the same, or one each), the higher highest score wins. Two bowlers: economy, bowling strike rate and bowling average; better on more of the three wins, and if even, the better economy.',
     'Two keepers: catches a match, batting strike rate and batting average; better on more of the three wins, and if even, the higher highest score. Two all-rounders: a batting contest and a bowling contest, as above; win both, or one with the other level. One each goes to whoever is better on more of the five numbers. Different roles: batting for positions 1–7, bowling for 8–11.',
@@ -196,17 +308,26 @@ export default {
       return s;
     }
     if (s.phase === 'rival') {
+      if (m.t === 'league') return leagueMove(s, m, by, at);
       if (m.t !== 'rival' || by !== 0 || !Number.isInteger(m.i) || !TEAMS[m.i] || m.i === s.mine[0]) return null;
       s.mine[1] = m.i;
       startSeries(s, at);
       return s;
     }
-    if (s.phase === 'series') return seriesMove(s, m, by);
+    if (s.phase === 'series') return m.t === 'league' ? leagueMove(s, m, by, at) : seriesMove(s, m, by);
+    if (s.phase === 'league') return seriesMove(s, m, by);
     return null;
   },
 
   status(s) {
     if (s.phase !== 'over') return { over: false, winner: null, turn: null };
+    if (s.league) {
+      // On your own you win by lifting the cup; with a friend, whoever's team finished higher wins.
+      const L = s.league;
+      if (!s.duo) return { over: true, winner: L.champ === s.mine[0] ? 0 : null, turn: null };
+      const f = [0, 1].map((x) => finish(L, s.mine[x], s.seed));
+      return { over: true, winner: f[0] < f[1] ? 0 : 1, turn: null };
+    }
     const w = s.series.wins[0] >= SERIES_WINS ? 0 : 1;
     return { over: true, winner: s.duo || w === 0 ? w : null, turn: null };
   },
@@ -214,8 +335,10 @@ export default {
   cheer(a, b, seat) {
     const t = b.mine[seat];
     const news = b.log.filter((e) => e.n > a.ev);
-    if (news.some((e) => e.kind === 'match' && e.winner === seat)) return 'great';
-    if (news.some((e) => e.kind === 'match' && e.winner !== seat)) return 'miss';
+    // A league match only cheers or groans for the players in it.
+    const mine = (e) => e.kind === 'match' && (!e.seats || e.seats.includes(seat));
+    if (news.some((e) => mine(e) && e.winner === seat)) return 'great';
+    if (news.some((e) => mine(e) && e.winner !== seat)) return 'miss';
     if (news.some((e) => e.kind === 'sold' && e.t === t)) return 'nice';
     return null;
   },
@@ -224,6 +347,13 @@ export default {
     return [0, 1].map((seat) => {
       const t = s.mine[seat];
       if (t == null) return null;
+      if (s.league) {
+        const L = s.league;
+        if (L.champ === t) return `${TEAMS[t].id} · 🏆 champions`;
+        if (L.stage === 'done') return `${TEAMS[t].id} · ${finishWords(L, t, s.seed, true)}`;
+        const place = standings(L, s.seed).findIndex((r) => r.t === t);
+        return L.res.length ? `${TEAMS[t].id} · ${L.tab[t].pts} pts · ${ordinal(place)}` : `${TEAMS[t].id} · league`;
+      }
       if (s.series) return `${TEAMS[t].id} · ${s.series.wins[seat]} won`;
       const team = s.teams[t];
       return `${TEAMS[t].id} · ${money(team.purse)} · ${team.squad.length}/${SQUAD}`;
@@ -232,6 +362,19 @@ export default {
 
   // Matches won: both sides with a friend, yours (out of all matches) on your own.
   summary(s) {
+    if (s.league) {
+      // Matches won; plus each player's season in a few words for the dashboard (notes) and the end of the game.
+      const L = s.league;
+      const seats = s.duo ? [0, 1] : [0];
+      const wins = (t) => L.res.filter((r) => r.w === t).length;
+      const played = (t) => L.res.filter((r) => r.a === t || r.b === t).length;
+      return {
+        pts: seats.map((x) => wins(s.mine[x])), max: played(s.mine[0]), league: true,
+        fin: seats.map((x) => finish(L, s.mine[x], s.seed)),
+        words: seats.map((x) => finishWords(L, s.mine[x], s.seed)),
+        notes: seats.map((x) => `League: ${finishWords(L, s.mine[x], s.seed, true)}`),
+      };
+    }
     const w = s.series ? s.series.wins : [0, 0];
     return { pts: s.duo ? w.slice() : [w[0]], max: w[0] + w[1] };
   },
@@ -240,6 +383,12 @@ export default {
     const st = e.summary;
     if (!st) return null;
     if (!Array.isArray(st.pts)) return null;
+    if (st.league && Array.isArray(st.fin) && Array.isArray(st.words)) {
+      const x = solo ? 0 : seat;
+      if (solo) return { kind: st.fin[0] === 0 ? 'win' : 'lose', sub: st.fin[0] === 0 ? 'You won the cup!' : `You ${st.words[0]}.` };
+      const sub = `You ${st.words[x]}; ${names[1 - x] || 'your friend'} ${st.words[1 - x]}.`;
+      return { kind: st.fin[x] < st.fin[1 - x] ? 'win' : 'lose', sub };
+    }
     const w = solo ? [st.pts[0] || 0, (st.max || 0) - (st.pts[0] || 0)] : st.pts;
     const mine = w[seat] ?? w[0], theirs = solo ? w[1] : w[1 - seat];
     const won = mine > theirs;
@@ -247,20 +396,39 @@ export default {
   },
 
   soloScore: (g) => {
+    if (typeof g.note === 'string') return g.note;
     const theirs = (g.max || 0) - (g.mine || 0);
     return `${g.mine >= SERIES_WINS ? 'won' : 'lost'} the series ${g.mine || 0}–${theirs}`;
   },
   soloStats(list) {
-    const won = list.filter((g) => g.mine >= SERIES_WINS).length;
+    const leagues = list.filter((g) => typeof g.note === 'string' && g.note.startsWith('League'));
+    const series = list.filter((g) => !leagues.includes(g));
+    const won = series.filter((g) => g.mine >= SERIES_WINS).length;
     const wins = won === 0 ? 'no series won yet' : `won the series ${won === 1 ? 'once' : `${won} times`}`;
-    return `IPL Auction against the computer: ${list.length} season${list.length === 1 ? '' : 's'}, ${wins}.`;
+    const cups = leagues.filter((g) => g.note.includes('won the cup')).length;
+    const nl = `${leagues.length} league${leagues.length === 1 ? '' : 's'}`;
+    const lg = cups === 0 ? `${nl}, no cup yet` : `${cups === 1 ? 'the cup once' : `${cups} cups`} in ${nl}`;
+    const bits = [series.length || !leagues.length ? wins : null, leagues.length ? lg : null].filter(Boolean).join(', ');
+    return `IPL Auction against the computer: ${list.length} season${list.length === 1 ? '' : 's'}, ${bits}.`;
   },
 
   soloOver(s) {
+    if (s.league) {
+      const L = s.league;
+      return L.champ === s.mine[0] ? `You won the cup! ${TEAMS[s.mine[0]].name} are the champions.`
+        : `${TEAMS[L.champ].name} won the cup. You ${finishWords(L, s.mine[0], s.seed)}.`;
+    }
     const w = s.series.wins;
     return w[0] > w[1] ? `You won the series ${w[0]}–${w[1]} against ${TEAMS[s.mine[1]].name}!` : `${TEAMS[s.mine[1]].name} won the series ${w[1]}–${w[0]}.`;
   },
   overNote(s, ctx) {
+    if (s.league) {
+      // With a friend, whoever's team went further wins the season: say so when neither won the cup.
+      const L = s.league;
+      if (!s.duo || s.mine.includes(L.champ)) return `${TEAMS[L.champ].id} won the cup.`;
+      const w = finish(L, s.mine[0], s.seed) < finish(L, s.mine[1], s.seed) ? 0 : 1;
+      return `${TEAMS[s.mine[w]].id} went further; ${TEAMS[L.champ].id} won the cup.`;
+    }
     const w = s.series.wins;
     const win = w[0] > w[1] ? 0 : 1;
     return `${TEAMS[s.mine[win]].id} won the series ${Math.max(...w)}–${Math.min(...w)}.`;
@@ -273,6 +441,12 @@ export default {
       return s.round === 1 ? `Auction: player ${n} of ${s.order.length}` : 'Auction: unsold players';
     }
     if (s.phase === 'rival') return 'Choosing an opponent';
+    if (s.league) {
+      const L = s.league;
+      const f = nextFixture(L);
+      if (L.stage === 'league') return `League: match ${Math.min(L.i + 1, L.fx.length)} of ${L.fx.length}`;
+      return f ? `Playoffs: ${STAGE_NAME[f.k]}` : 'League over';
+    }
     const se = s.series;
     return `Match ${se.no} · series ${se.wins[0]}–${se.wins[1]}`;
   },
@@ -288,7 +462,20 @@ export default {
       const auto = s.auto[seat] ? ' Auto-bid is on.' : '';
       return `${TEAMS[s.mine[seat]].name}: ${team.squad.length} of ${SQUAD} players, ${money(team.purse)} left.${auto}`;
     }
-    if (s.phase === 'rival') return 'The auction is over. Choose your opponent for the series.';
+    if (s.phase === 'rival') return 'The auction is over. Pick an opponent for a series, or the teams for a league.';
+    if (s.phase === 'league') {
+      const L = s.league;
+      const g = L.g;
+      if (!g) return null;
+      const title = `${STAGE_NAME[g.k]}: ${TEAMS[g.teams[0]].id} v ${TEAMS[g.teams[1]].id}`;
+      const plays = humanSide(s, g.teams, seat);
+      const other = humanSide(s, g.teams, 1 - seat) ? ctx.names[1 - seat] : TEAMS[g.teams[1 - seat]].id;
+      const r = g.res;
+      if (g.phase === 'result') return `${TEAMS[g.teams[r.winner]].id} won${r.so ? ' in a Super Over' : r.starsBy ? ' on star players' : `, ${Math.max(...r.won)}–${Math.min(...r.won)}`} (${title}).`;
+      if (!plays) return `${title}. Waiting for ${ctx.names[1 - seat]}…`;
+      if (g.phase === 'pick') return g.xi[seat] ? `Waiting for ${other} to pick their XI…` : `${title}: pick your playing XI.`;
+      return g.ch[seat] ? `Waiting for ${other} to make their change…` : `${TEAMS[g.teams[g.toss]].id} won the toss. Both XIs are out: make one change, or keep yours.`;
+    }
     if (s.phase === 'series') {
       const g = s.series.g;
       const other = s.duo ? ctx.names[1 - seat] : TEAMS[s.mine[1]].id;
@@ -738,8 +925,8 @@ function allSquads(s, open = false) {
 function teamPicker(s, ctx, mode) {
   const taken = s.mine[0];
   return h('div', { class: 'ipl-pick' },
-    h('h3', {}, mode === 'rival' ? 'Choose your opponent' : 'Pick your team'),
-    mode === 'rival' ? h('p', { class: 'hint' }, 'Look through the squads below, then pick the computer team you’ll play a best-of-5 series against.') : null,
+    h('h3', {}, mode === 'rival' ? 'A best-of-5 series' : 'Pick your team'),
+    mode === 'rival' ? h('p', { class: 'hint' }, 'Look through the squads below, then pick the computer team you’ll play a best-of-5 series against, or play a league instead.') : null,
     h('div', { class: 'ipl-teamgrid' }, TEAMS.map((tm, i) => h('button', {
       class: 'btn ipl-teambtn', disabled: i === taken,
       onclick: () => ctx.send(mode === 'rival' ? { t: 'rival', i } : { t: 'team', i }),
@@ -748,7 +935,15 @@ function teamPicker(s, ctx, mode) {
 
 // ----- the series -----
 
-const xiKey = (s) => `${s.resets}:${s.series.no}`;
+const xiKey = (s) => `${s.resets}:${s.league ? 'L' : ''}${box(s).no}`;
+
+/** What the match being played is called: "Match 2" in a series, "League · MI v CSK" or "Qualifier 1" in a league. */
+function matchName(s) {
+  const B = box(s);
+  if (!s.league) return `Match ${B.no}`;
+  const g = B.g;
+  return g.k === 'league' ? `League: ${TEAMS[g.teams[0]].id} v ${TEAMS[g.teams[1]].id}` : STAGE_NAME[g.k];
+}
 
 function xiLine(s, p, i, extra, lead = null) {
   const P = PLAYERS[p];
@@ -875,8 +1070,14 @@ function dragStart(e, el, from) {
 
 function xiBuilder(el, s, ctx) {
   const seat = ctx.seat;
-  const squad = squadOf(s, s.mine[seat]);
-  if (!el.__xi || el.__xi.key !== xiKey(s)) el.__xi = { key: xiKey(s), list: bestXI(squad, [], rulesOf(s)) };
+  const squad = squadOf(s, teamOn(s, seat));
+  if (!el.__xi || el.__xi.key !== xiKey(s)) {
+    // Start from the XI this team played last time, so a player's own changes carry over; else our suggestion.
+    const last = s.league ? s.league.last[teamOn(s, seat)] : s.series.last && s.series.last[seat];
+    const ok = last && okXI(squad, last);
+    const best = bestXI(squad, [], rulesOf(s));
+    el.__xi = { key: xiKey(s), list: ok ? last.slice() : best, fromLast: !!ok && last.join() !== best.join() };
+  }
   const st = el.__xi;
   const list = st.list;
   const redraw = () => draw(el);
@@ -887,8 +1088,10 @@ function xiBuilder(el, s, ctx) {
   const bench = squad.filter((p) => !list.includes(p));
   const ok = okXI(squad, list);
   return h('div', { class: 'ipl-xi' },
-    h('h3', {}, `Match ${s.series.no}: your playing XI`),
-    h('p', { class: 'hint' }, 'Batting order 1–11. Positions 1–7 are judged on batting and 8–11 on bowling, unless both players there share a role. We’ve suggested an XI: change it as you like.'),
+    h('h3', {}, s.league ? 'Your playing XI' : `${matchName(s)}: your playing XI`),
+    h('p', { class: 'hint' }, 'Batting order 1–11. Positions 1–7 are judged on batting and 8–11 on bowling, unless both players there share a role. ',
+      st.fromLast ? 'Your XI from last time is filled in (the computer studies it, so a change can catch it out). ' : 'We’ve suggested an XI: change it as you like. ',
+      st.fromLast ? h('button', { type: 'button', class: 'btn small', 'data-k': 'suggest', onclick: () => { st.list = bestXI(squad, [], rulesOf(s)); st.fromLast = false; st.note = null; redraw(); } }, 'Use the suggested XI') : null),
     h('p', { class: 'hint' }, 'Drag a player by the dots to move him up or down. Drag someone from the bench onto a player to swap them, or drag a player to the bench to take him out. The ↑ ↓ ✕ and Add buttons do the same.'),
     h('p', { class: 'ipl-checks' },
       h('span', { class: list.length === 11 ? 'ok' : 'no' }, `${list.length}/11 players`), ' · ',
@@ -916,9 +1119,9 @@ function xiBuilder(el, s, ctx) {
 
 function matchTable(s, xa, xb, rows, seat) {
   // Always show this player's side on the left.
-  const left = seat === 1 ? 1 : 0;
+  const left = seat === 1 && human(s, 1) ? 1 : 0;
   const xs = [xa, xb];
-  const tl = s.mine[left], tr = s.mine[1 - left];
+  const tl = teamOn(s, left), tr = teamOn(s, 1 - left);
   return h('div', { class: 'ipl-tablewrap' }, h('table', { class: 'ipl-match' },
     h('thead', {}, h('tr', {},
       h('th', { scope: 'col' }, '#'),
@@ -950,8 +1153,8 @@ function tally(s, xa, xb, toss) {
 
 function changeBox(el, s, ctx) {
   const seat = ctx.seat;
-  const g = s.series.g;
-  const squad = squadOf(s, s.mine[seat]);
+  const g = box(s).g;
+  const squad = squadOf(s, teamOn(s, seat));
   const xi = g.xi[seat];
   const key = xiKey(s);
   if (!el.__ch || el.__ch.key !== key) el.__ch = { key, out: -1, in: -1 };
@@ -975,16 +1178,49 @@ function changeBox(el, s, ctx) {
         bench.map((p) => h('option', { value: String(p), selected: st.in === p }, `${PLAYERS[p].n} (${ROLE_SHORT[PLAYERS[p].r]})`))))),
     h('p', { class: 'hint' }, st.out >= 0 && st.in >= 0 && !legal
       ? 'That change would break the rules (at most 4 overseas, at least 1 keeper).'
-      : `${st.out >= 0 && st.in >= 0 ? 'With this change' : 'As it stands'}: ${TEAMS[s.mine[seat]].id} would win ${now.won[seat]}, ${TEAMS[s.mine[1 - seat]].id} ${now.won[1 - seat]} (if they don’t change).`),
+      : `${st.out >= 0 && st.in >= 0 ? 'With this change' : 'As it stands'}: ${TEAMS[teamOn(s, seat)].id} would win ${now.won[seat]}, ${TEAMS[teamOn(s, 1 - seat)].id} ${now.won[1 - seat]} (if they don’t change).`),
     h('div', { class: 'ipl-act' },
       h('button', { class: 'btn primary', 'data-k': 'make', disabled: !(st.out >= 0 && st.in >= 0 && legal), onclick: () => ctx.send({ t: 'swap', out: st.out, in: st.in }) }, 'Make this change'),
       h('button', { class: 'btn', 'data-k': 'keep', onclick: () => ctx.send({ t: 'swap', out: -1 }) }, 'Keep my XI')));
 }
 
+/** The match being played, at whatever stage: picking XIs, the toss and one change, or the result. */
+function matchParts(el, s, ctx, nextBtn) {
+  const g = box(s).g;
+  const seat = ctx.seat === 1 && s.duo ? 1 : 0;
+  const plays = (ctx.seat === 0 || (ctx.seat === 1 && s.duo)) && human(s, seat);
+  const [ta, tb] = [teamOn(s, 0), teamOn(s, 1)];
+  const other = human(s, 1 - seat) ? ctx.names[1 - seat] : TEAMS[teamOn(s, 1 - seat)].id;
+  const parts = [];
+  if (g.phase === 'pick') {
+    if (plays && !g.xi[seat]) parts.push(xiBuilder(el, s, ctx));
+    else parts.push(h('p', { class: 'ipl-msg' }, plays ? 'Your XI is locked in. Both XIs are shown at the toss.' : 'The teams are picking their XIs.'));
+    return parts;
+  }
+  parts.push(h('p', { class: 'ipl-toss' }, `🪙 ${TEAMS[teamOn(s, g.toss)].name} won the toss.`));
+  if (g.phase === 'change') {
+    parts.push(h('h4', {}, 'The two XIs'), matchTable(s, g.xi[0], g.xi[1], null, seat));
+    if (plays && !g.ch[seat]) parts.push(changeBox(el, s, ctx));
+    else parts.push(h('p', { class: 'ipl-msg' }, plays ? `Your choice is in. Waiting for ${other}…` : 'Both sides are making their change.'));
+    return parts;
+  }
+  const r = g.res;
+  const ch = [0, 1].map((x) => g.ch[x] && g.ch[x].out >= 0 ? `${TEAMS[teamOn(s, x)].id}: ${PLAYERS[g.xi[x][g.ch[x].out]].n} out, ${PLAYERS[g.ch[x].in].n} in` : `${TEAMS[teamOn(s, x)].id} kept their XI`);
+  parts.push(h('p', { class: 'hint' }, `Changes: ${ch.join(' · ')}.`));
+  // In a league the box around the match already names it.
+  parts.push(h('h4', {}, `${s.league ? '' : `${matchName(s)}: `}${TEAMS[teamOn(s, r.winner)].name} win${r.so ? ' the Super Over' : ''}`),
+    h('p', { class: 'ipl-result' }, `${TEAMS[ta].id} ${r.won[0]} positions, ${TEAMS[tb].id} ${r.won[1]}, ${11 - r.won[0] - r.won[1]} shared.`,
+      r.so ? ` Super Over: best three strike rates ${f1(r.so[0])} v ${f1(r.so[1])}.` : '',
+      r.starsBy === 'stars' ? ` Level, so the side with more Marquee and Set A players (★) wins: ${TEAMS[ta].id} ${r.stars[0]}, ${TEAMS[tb].id} ${r.stars[1]}.` : '',
+      r.starsBy === 'marquee' ? ` Level, and level on Marquee and Set A players (${r.stars[0]} each), so more Marquee players wins: ${TEAMS[ta].id} ${r.marquee[0]}, ${TEAMS[tb].id} ${r.marquee[1]}.` : ''),
+    matchTable(s, g.final[0], g.final[1], r.rows, seat));
+  if (nextBtn) parts.push(nextBtn);
+  return parts;
+}
+
 function seriesView(el, s, ctx) {
   const se = s.series;
   const g = se.g;
-  const seat = ctx.seat === 1 && s.duo ? 1 : 0;
   const me = ctx.seat === 0 || (ctx.seat === 1 && s.duo);
   const [ta, tb] = [s.mine[0], s.mine[1]];
   const board = h('div', { class: 'ipl-series' },
@@ -992,33 +1228,141 @@ function seriesView(el, s, ctx) {
       teamTag(ta), h('b', {}, ` ${se.wins[0]} – ${se.wins[1]} `), teamTag(tb),
       h('span', { class: 'hint' }, ` · match ${se.no} · first to ${SERIES_WINS}`)));
   const parts = [board];
-  if (g.phase === 'pick') {
-    if (me && !g.xi[seat]) parts.push(xiBuilder(el, s, ctx));
-    else parts.push(h('p', { class: 'ipl-msg' }, me ? 'Your XI is locked in. Both XIs are shown at the toss.' : 'The teams are picking their XIs.'));
-  } else {
-    parts.push(h('p', { class: 'ipl-toss' }, `🪙 ${TEAMS[s.mine[g.toss]].name} won the toss.`));
-    if (g.phase === 'change') {
-      parts.push(h('h4', {}, 'The two XIs'), matchTable(s, g.xi[0], g.xi[1], null, seat));
-      if (me && !g.ch[seat]) parts.push(changeBox(el, s, ctx));
-      else parts.push(h('p', { class: 'ipl-msg' }, me ? `Your choice is in. Waiting for ${s.duo ? ctx.names[1 - seat] : TEAMS[s.mine[1]].id}…` : 'Both sides are making their change.'));
-    } else {
-      const r = g.res;
-      const ch = [0, 1].map((x) => g.ch[x] && g.ch[x].out >= 0 ? `${TEAMS[s.mine[x]].id}: ${PLAYERS[g.xi[x][g.ch[x].out]].n} out, ${PLAYERS[g.ch[x].in].n} in` : `${TEAMS[s.mine[x]].id} kept their XI`);
-      parts.push(h('p', { class: 'hint' }, `Changes: ${ch.join(' · ')}.`));
-      parts.push(h('h4', {}, `Match ${se.no}: ${TEAMS[s.mine[r.winner]].name} win${r.so ? ' the Super Over' : ''}`),
-        h('p', { class: 'ipl-result' }, `${TEAMS[ta].id} ${r.won[0]} positions, ${TEAMS[tb].id} ${r.won[1]}, ${11 - r.won[0] - r.won[1]} shared.`,
-          r.so ? ` Super Over: best three strike rates ${f1(r.so[0])} v ${f1(r.so[1])}.` : '',
-          r.starsBy === 'stars' ? ` Level, so the side with more Marquee and Set A players (★) wins: ${TEAMS[ta].id} ${r.stars[0]}, ${TEAMS[tb].id} ${r.stars[1]}.` : '',
-          r.starsBy === 'marquee' ? ` Level, and level on Marquee and Set A players (${r.stars[0]} each), so more Marquee players wins: ${TEAMS[ta].id} ${r.marquee[0]}, ${TEAMS[tb].id} ${r.marquee[1]}.` : ''),
-        matchTable(s, g.final[0], g.final[1], r.rows, seat));
-      if (s.phase === 'series' && me) parts.push(h('button', { class: 'btn primary', onclick: () => ctx.send({ t: 'next' }) }, `Next: match ${se.no + 1}`));
-    }
+  // With a friend the series starts by itself; until the first XI is locked, the host can make it a league instead.
+  if (s.duo && se.no === 1 && !se.history.length && g.phase === 'pick' && !g.xi[0] && !g.xi[1]) {
+    parts.push(ctx.seat === 0
+      ? h('details', { class: 'ipl-lgoffer', 'data-k': 'lgoffer', open: !!lgState(el, s).open, ontoggle: (e) => { lgState(el, s).open = e.target.open; } },
+        h('summary', {}, 'Rather play a league? Switch before match 1 starts'), leagueChooser(el, s, ctx))
+      : h('p', { class: 'hint' }, `${ctx.names[0]} can still make this a league instead, until one of you locks in an XI.`));
   }
+  const next = s.phase === 'series' && me && g.phase === 'result'
+    ? h('button', { class: 'btn primary', 'data-k': 'next', onclick: () => ctx.send({ t: 'next' }) }, `Next: match ${se.no + 1}`) : null;
+  parts.push(...matchParts(el, s, ctx, next));
   if (se.history.length) {
     parts.push(h('div', { class: 'ipl-hist' }, h('h4', {}, 'Series so far'),
       h('ul', {}, se.history.map((x) => h('li', {}, `Match ${x.no}: ${TEAMS[s.mine[x.winner]].id} won ${x.so ? 'a Super Over' : x.stars ? `on star players (${x.won[0]}–${x.won[1]} on positions)` : `${Math.max(...x.won)}–${Math.min(...x.won)}`}`)))));
   }
   parts.push(h('div', { class: 'ipl-cols' }, squadList(s, ta), squadList(s, tb)), allSquads(s));
+  return h('div', {}, parts);
+}
+
+// ----- the league screens -----
+
+/** The league picker's ticks (and whether its fold is open), kept between redraws for this season only. */
+function lgState(el, s) {
+  if (!el.__lg || el.__lg.key !== s.resets) el.__lg = { key: s.resets, picked: new Set(), open: false };
+  return el.__lg;
+}
+
+/** Ticks for the teams in a league; your own team (and your friend's) are always in. */
+function leagueChooser(el, s, ctx) {
+  const fixed = s.duo ? [s.mine[0], s.mine[1]] : [s.mine[0]];
+  const st = lgState(el, s);
+  for (const t of fixed) st.picked.add(t);
+  const n = st.picked.size;
+  const left = LEAGUE_MIN - n;
+  return h('div', { class: 'ipl-pick ipl-lgpick' },
+    h('h3', {}, s.duo ? 'A league' : 'Or play a league'),
+    h('p', { class: 'hint' }, `Pick at least ${LEAGUE_MIN} teams. Each plays every other twice, with 2 points for a win. The top four go to the playoffs: 1st v 2nd in Qualifier 1 (the winner goes to the final and the loser gets a second chance), 3rd v 4th in the Eliminator (the loser is out), then Qualifier 2 and the Final.`),
+    h('div', { class: 'ipl-teamgrid', role: 'group', 'aria-label': 'Teams in the league' }, TEAMS.map((tm, i) => {
+      const lock = fixed.includes(i);
+      const on = st.picked.has(i);
+      return h('label', { class: 'btn ipl-teambtn ipl-lgteam' + (on ? ' on' : '') },
+        h('span', { class: 'ipl-lgrow' },
+          h('input', {
+            type: 'checkbox', checked: on, disabled: lock, 'data-k': `lg${i}`,
+            onchange: (e) => { if (e.target.checked) st.picked.add(i); else st.picked.delete(i); draw(el); },
+          }),
+          teamTag(i)),
+        h('small', {}, lock ? `${tm.name} (${i === s.mine[0] ? (ctx.seat === 0 ? 'you' : ctx.names[0]) : (ctx.seat === 1 ? 'you' : ctx.names[1])})` : tm.name));
+    })),
+    h('div', { class: 'ipl-act' },
+      h('button', { type: 'button', class: 'btn small', 'data-k': 'lgall', onclick: () => { TEAMS.forEach((_, i) => st.picked.add(i)); draw(el); } }, 'All ten'),
+      h('button', { type: 'button', class: 'btn small', 'data-k': 'lgnone', onclick: () => { st.picked = new Set(fixed); draw(el); } }, 'Clear')),
+    h('p', { class: 'hint', 'aria-live': 'polite' }, left > 0
+      ? `Tick ${left} more team${left === 1 ? '' : 's'}.`
+      : `${n} teams: ${s.duo ? 'each of you plays' : 'you play'} ${2 * (n - 1)} league matches (${n * (n - 1)} in all), then the playoffs.`),
+    h('button', {
+      class: 'btn primary', 'data-k': 'lgstart', disabled: left > 0,
+      onclick: () => ctx.send({ t: 'league', teams: [...st.picked].sort((a, b) => a - b) }),
+    }, 'Start the league'));
+}
+
+/** Whether a team can still play another match this season. */
+const stillIn = (L, t) => L.stage === 'league' || (L.stage === 'playoffs' && L.top.includes(t) && !L.po.some((p) => p.l === t && p.k !== 'q1'));
+
+const formTag = (x) => h('span', { class: 'ipl-form ' + (x === 'W' ? 'w' : 'l'), 'aria-label': x === 'W' ? 'won' : 'lost' }, x);
+
+function pointsTable(s, L) {
+  const rows = standings(L, s.seed);
+  const th = (x, title) => h('th', { scope: 'col' }, title ? h('abbr', { title }, x) : x);
+  return h('div', { class: 'ipl-tablewrap' }, h('table', { class: 'ipl-points' },
+    h('caption', {}, 'Points table'),
+    h('thead', {}, h('tr', {}, th('#'), th('Team'), th('P', 'Played'), th('W', 'Won'), th('L', 'Lost'), th('Pts', 'Points'),
+      th('Net', 'Positions won minus positions lost'), th('Form', 'Last five, latest on the right'))),
+    h('tbody', {}, rows.map((r, i) => h('tr', { class: (i < 4 ? 'in4' : '') + (r.t === s.mine[0] ? ' mine' : s.duo && r.t === s.mine[1] ? ' mine1' : '') + (L.champ === r.t ? ' champ' : '') },
+      h('td', {}, String(i + 1)),
+      h('th', { scope: 'row' }, teamTag(r.t), L.champ === r.t ? ' 🏆' : ''),
+      h('td', {}, String(r.p)), h('td', {}, String(r.w)), h('td', {}, String(r.l)),
+      h('td', {}, h('b', {}, String(r.pts))),
+      h('td', {}, r.net > 0 ? `+${r.net}` : String(r.net)),
+      h('td', {}, h('span', { class: 'ipl-formcell' }, r.form.map(formTag))))))));
+}
+
+const resultWords = (r) => `${TEAMS[r.w].id} beat ${TEAMS[r.w === r.a ? r.b : r.a].id} ${r.so ? 'in a Super Over' : r.stars ? 'on star players' : `${Math.max(...r.won)}–${Math.min(...r.won)}`}`;
+
+function playoffList(s, L) {
+  const want = [
+    ['q1', '1st v 2nd: the winner goes to the final'],
+    ['el', '3rd v 4th: the loser is out'],
+    ['q2', 'Loser of Qualifier 1 v winner of the Eliminator'],
+    ['final', 'Winner of Qualifier 1 v winner of Qualifier 2'],
+  ];
+  return h('div', { class: 'ipl-po' }, h('h4', {}, 'Playoffs'),
+    h('ol', {}, want.map(([k, note]) => {
+      const p = L.po.find((x) => x.k === k);
+      const live = L.g && L.g.k === k && L.g.phase !== 'result';
+      return h('li', { class: p && p.w != null ? 'done' : live ? 'live' : '' },
+        h('b', {}, STAGE_NAME[k]), ': ',
+        p ? [teamTag(p.a), ' v ', teamTag(p.b)] : h('span', { class: 'hint' }, note),
+        p && p.w != null ? h('span', {}, ` · ${TEAMS[p.w].id} won ${Math.max(...p.won)}–${Math.min(...p.won)}`) : live ? h('span', { class: 'hint' }, ' · playing now') : null);
+    })));
+}
+
+function leagueView(el, s, ctx) {
+  const L = s.league;
+  const g = L.g;
+  const me = ctx.seat === 0 || (ctx.seat === 1 && s.duo);
+  const parts = [];
+  const played = L.res.filter((r) => r.k === 'league').length;
+  parts.push(h('div', { class: 'ipl-score' }, h('b', {}, L.stage === 'league' ? 'League stage' : L.stage === 'playoffs' ? 'Playoffs' : 'Season over'),
+    h('span', { class: 'hint' }, ` · ${played} of ${L.fx.length} league matches played · ${L.teams.length} teams`)));
+  if (L.champ != null) parts.push(h('p', { class: 'ipl-champ' }, '🏆 ', teamTag(L.champ), ` ${TEAMS[L.champ].name} are the champions!`));
+  if (g) {
+    const nf = nextFixture(L);
+    const alive = [s.mine[0], ...(s.duo ? [s.mine[1]] : [])].some((t) => stillIn(L, t));
+    const label = !nf || !alive ? 'See how the season ends' : g.k === 'league' && L.stage === 'playoffs' ? 'On to the playoffs' : 'Next match';
+    const next = s.phase === 'league' && me && g.phase === 'result'
+      ? h('button', { class: 'btn primary', 'data-k': 'next', onclick: () => ctx.send({ t: 'next' }) }, label) : null;
+    parts.push(h('div', { class: 'ipl-lgmatch' },
+      h('h3', {}, g.k === 'league' ? 'League match: ' : `${STAGE_NAME[g.k]}: `, teamTag(g.teams[0]), ' v ', teamTag(g.teams[1])),
+      ...matchParts(el, s, ctx, next)));
+  }
+  if (L.stage !== 'league') parts.push(playoffList(s, L));
+  parts.push(pointsTable(s, L), h('p', { class: 'hint' }, 'The top four (shaded) go to the playoffs. Ties on points go to net positions, then positions won.'));
+  if (L.stage === 'league') {
+    const soon = L.fx.slice(L.i + (g && g.phase !== 'result' ? 1 : 0), L.i + 7);
+    if (soon.length) {
+      parts.push(h('div', { class: 'ipl-hist' }, h('h4', {}, 'Coming up'),
+        h('ul', {}, soon.map(([a, b]) => h('li', { class: hasHuman(s, { a, b }) ? 'mine' : '' }, teamTag(a), ' v ', teamTag(b))))));
+    }
+  }
+  if (L.res.length) {
+    parts.push(h('details', { class: 'ipl-hist', 'data-k': 'lgres' }, h('summary', {}, `All results (${L.res.length})`),
+      h('ul', {}, L.res.slice().reverse().map((r) => h('li', { class: hasHuman(s, r) ? 'mine' : '' },
+        h('small', {}, `${STAGE_NAME[r.k]} · `), resultWords(r))))));
+  }
+  parts.push(allSquads(s));
   return h('div', {}, parts);
 }
 
@@ -1044,7 +1388,8 @@ function draw(el) {
   if (!ctx.ready && s.duo) body = h('p', { class: 'hint' }, 'The auction starts when your friend joins and picks a team.');
   else if (s.phase === 'teams') body = ctx.seat === 1 ? teamPicker(s, ctx, 'team') : h('p', { class: 'ipl-msg' }, `${TEAMS[s.mine[0]].name} is yours. Waiting for ${ctx.names[1]} to pick a team…`);
   else if (s.phase === 'auction' && s.lot) body = auctionView(el, s, ctx);
-  else if (s.phase === 'rival') body = h('div', {}, ctx.seat === 0 ? teamPicker(s, ctx, 'rival') : null, allSquads(s, true));
+  else if (s.phase === 'rival') body = h('div', {}, ctx.seat === 0 ? [teamPicker(s, ctx, 'rival'), leagueChooser(el, s, ctx)] : null, allSquads(s, true));
+  else if (s.league) body = leagueView(el, s, ctx);
   else if (s.series) body = seriesView(el, s, ctx);
   else body = h('p', { class: 'hint' }, 'Getting the auction ready…');
   const foot = h('div', { class: 'ipl-foot' },

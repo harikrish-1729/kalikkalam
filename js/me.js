@@ -381,7 +381,7 @@ export async function dashboard(env) {
   const recent = games.slice(0, 20).map((g) => {
     const game = byId(g.game);
     const soloScore = game && game.soloScore ? game.soloScore(g) : `${g.mine} of ${g.max}`;
-    const score = g.max ? (g.result === 'solo' ? soloScore : `${g.mine}–${g.theirs}`) : '';
+    const score = typeof g.note === 'string' && g.note ? g.note : g.max ? (g.result === 'solo' ? soloScore : `${g.mine}–${g.theirs}`) : '';
     return h('li', { class: 'recent ' + g.result },
       h('span', { class: 'gicon sm', 'aria-hidden': 'true' }, game ? game.icon : '🎲'),
       h('span', { class: 'recent-main' },
