@@ -330,6 +330,9 @@ function statLine(P, v = 2) {
     if (bowlOK(P)) bits.push(`econ ${P.ec.toFixed(2)}, bowl SR ${f1(P.bs)}, bowl avg ${f1(P.ba)}`);
   }
   if (P.r === 'WK') bits.push(`${catchRate(P).toFixed(2)} catches a match`);
+  // Say so when a player can't be judged on what his place in the XI asks of him, so nobody picks him there by mistake.
+  if (P.r !== 'BOWL' && !batOK(P)) bits.push('too few innings to judge his batting');
+  if (P.r !== 'BAT' && P.r !== 'WK' && !bowlOK(P)) bits.push('too few wickets to judge his bowling');
   return bits.join(' · ') || `${P.m} matches`;
 }
 
@@ -375,7 +378,23 @@ function showPlayer(s, p) {
 /** A player's name: tap it to see their numbers. */
 const pname = (s, p) => h('button', { type: 'button', class: 'ipl-pname', 'aria-haspopup': 'dialog', title: 'See their IPL numbers', onclick: () => showPlayer(s, p) }, PLAYERS[p].n);
 
-function teamsTable(s, ctx) {
+/** A team as the board shows it: while a player's bids are still being played back, his sale isn't counted yet. */
+function teamNow(s, t, held) {
+  const team = s.teams[t];
+  if (!held || held.t !== t) return team;
+  const i = team.squad.lastIndexOf(held.p);
+  if (i < 0) return team;
+  return { ...team, purse: team.purse + team.paid[i], squad: team.squad.filter((_, j) => j !== i), paid: team.paid.filter((_, j) => j !== i) };
+}
+
+/** The sale of `hold`, the player still being played back, if he was sold. */
+function heldSale(s, hold) {
+  if (hold == null) return null;
+  const r = s.recent[s.recent.length - 1];
+  return r && r.p === hold && r.t >= 0 ? r : null;
+}
+
+function teamsTable(s, ctx, held = null) {
   const who = (t) => {
     const seat = s.mine.indexOf(t);
     if (seat < 0 || (seat === 1 && !s.duo)) return null;
@@ -385,7 +404,8 @@ function teamsTable(s, ctx) {
     h('table', { class: 'ipl-teams' },
       h('caption', {}, 'Teams'),
       h('thead', {}, h('tr', {}, ['Team', 'Purse', 'Players', 'Overseas', 'Uncapped', 'Keepers'].map((x) => h('th', { scope: 'col' }, x)))),
-      h('tbody', {}, s.teams.map((team, t) => {
+      h('tbody', {}, s.teams.map((_, t) => {
+        const team = teamNow(s, t, held);
         const os = team.squad.filter((p) => typeOf(p) === 'os').length;
         const un = team.squad.filter((p) => typeOf(p) === 'un').length;
         const wk = team.squad.filter(isKeeper).length;
@@ -400,8 +420,8 @@ function teamsTable(s, ctx) {
       }))));
 }
 
-function squadList(s, t, title) {
-  const team = s.teams[t];
+function squadList(s, t, title, held = null) {
+  const team = teamNow(s, t, held);
   const rows = team.squad.map((p, i) => ({ p, paid: team.paid[i] }));
   const order = { WK: 0, BAT: 1, AR: 2, BOWL: 3 };
   rows.sort((a, b) => order[PLAYERS[a.p].r] - order[PLAYERS[b.p].r] || b.paid - a.paid);
@@ -417,11 +437,13 @@ function squadList(s, t, title) {
 
 const TAG_WORD = { late: 'Late bid!', shock: 'Big money!', steal: 'Bargain!', war: 'Bidding war!', 'unsold-star': 'No takers!' };
 
-function recentList(s) {
-  if (!s.recent.length) return null;
+/** The latest sales; `hold` is a player whose bidding is still being played back, so his result isn't given away yet. */
+function recentList(s, hold = null) {
+  const list = hold == null ? s.recent : s.recent.filter((r, i) => !(r.p === hold && i === s.recent.length - 1));
+  if (!list.length) return null;
   return h('div', { class: 'ipl-recent' },
     h('h4', {}, 'Latest'),
-    h('ul', {}, s.recent.slice().reverse().map((r) => h('li', {},
+    h('ul', {}, list.slice().reverse().map((r) => h('li', {},
       r.t < 0 ? [h('span', { class: 'ipl-tag unsold' }, 'Unsold'), ' ', pname(s, r.p)]
         : [h('span', { class: 'ipl-tag' }, r.how === 'allotted' ? 'Allotted' : 'Sold'), ' ', pname(s, r.p), ' to ', teamTag(r.t), ' for ', h('b', {}, money(r.price))],
       r.tag ? [' ', h('span', { class: `ipl-tag hot ${r.tag}` }, TAG_WORD[r.tag])] : null))));
@@ -588,13 +610,19 @@ function auctionView(el, s, ctx) {
   const a = watcher(el, s);
   const f = frameOf(a, s);
   const showP = f.L ? f.L.p : f.sold ? f.sold.p : lot.p;
-  const set = SETS[setOf(showP)];
+  // While the last player's bids are still being played back, his result stays out of the lists below.
+  const hold = !f.sold && f.L && !f.L.live ? f.L.p : null;
+  const held = heldSale(s, hold);
   const onNow = f.L && f.L.live;
-  const n = s.li + 1;
-  const total = s.round === 1 ? s.order.length : s.queue.length;
+  const set = SETS[setOf(showP)];
+  // The head counts the player on the board, which is the last one while his bids are played back.
+  const past = (f.sold || (f.L && !f.L.live)) && s.prev && s.prev.p === showP ? s.prev : null;
+  const round = past ? past.round : s.round;
+  const n = (past ? past.li : s.li) + 1;
+  const total = round === 1 ? s.order.length : s.queue.length;
   const head = h('div', { class: 'ipl-head' },
-    h('div', {}, h('b', {}, s.round === 1 ? `Player ${n} of ${total}` : `Unsold players: a second chance (${n} of ${total})`),
-      h('span', { class: 'hint' }, ` · ${set.name}${set.note ? ` (${set.note})` : ''} · base ${money(s.round === 2 && onNow ? lot.base : SETS[setOf(showP)].base)}`)),
+    h('div', {}, h('b', {}, round === 1 ? `Player ${n} of ${total}` : `Unsold players: a second chance (${n} of ${total})`),
+      h('span', { class: 'hint' }, ` · ${set.name}${set.note ? ` (${set.note})` : ''} · base ${money(f.L ? f.L.base : set.base)}`)),
     h('div', { class: 'ipl-bar', role: 'progressbar', 'aria-valuemin': 0, 'aria-valuemax': total, 'aria-valuenow': n, 'aria-label': 'Auction progress' },
       h('i', { style: { width: `${Math.round((100 * n) / total)}%` } })));
 
@@ -652,20 +680,20 @@ function auctionView(el, s, ctx) {
       : null,
     h('div', { class: 'ipl-stage' }, card, bidBox(s, ctx, f)),
     controls,
-    leftOver(el, s),
+    leftOver(el, s, hold),
     h('div', { class: 'ipl-cols' },
-      teamsTable(s, ctx),
-      h('div', {}, me ? squadList(s, s.mine[seat], 'Your squad') : null, recentList(s))));
+      teamsTable(s, ctx, held),
+      h('div', {}, me ? squadList(s, s.mine[seat], 'Your squad', held) : null, recentList(s, hold))));
 }
 
 const ROLE_FILTERS = [['all', 'All'], ['BAT', 'Batters'], ['WK', 'Keepers'], ['AR', 'All-rounders'], ['BOWL', 'Bowlers']];
 
 /** Everyone not yet bought, with their main numbers: by set, then name, so it never gives away the order they come up in. */
-function leftOver(el, s) {
+function leftOver(el, s, hold = null) {
   const lot = s.lot;
   const st = el.__left || (el.__left = { role: 'all' });
   const later = new Set(s.round === 1 ? s.order.slice(s.li + 1) : s.queue.slice(s.li + 1));
-  const left = PLAYERS.map((P, p) => p).filter((p) => s.own[p] < 0 && (!lot || p !== lot.p));
+  const left = PLAYERS.map((P, p) => p).filter((p) => s.own[p] < 0 && (!lot || p !== lot.p) && p !== hold);
   const count = (r) => (r === 'all' ? left.length : left.filter((p) => PLAYERS[p].r === r).length);
   const shown = left
     .filter((p) => st.role === 'all' || PLAYERS[p].r === st.role)
@@ -781,12 +809,19 @@ function matchTable(s, xa, xb, rows, seat) {
     h('tbody', {}, xs[left].map((a, i) => {
       const r = rows ? rows[i] : judge(xa[i], xb[i], i, rulesOf(s));
       const w = r.w == null ? null : (r.w === left ? 0 : 1);
+      // The note gives numbers left v right, so for the second player it comes from the judging seen from his side
+      // (the same result: judging doesn't depend on which side is which).
+      let note = r.note;
+      if (left === 1) {
+        const m = judge(xb[i], xa[i], i, rulesOf(s));
+        if ((m.w == null ? null : m.w) === w) note = m.note;
+      }
       const cellP = (p, won) => h('td', { class: won ? 'won' : '' }, pname(s, p), ' ', star(s, PLAYERS[p]), flag(PLAYERS[p]), h('small', {}, ` ${ROLE_SHORT[PLAYERS[p].r]}`));
       return h('tr', {},
         h('th', { scope: 'row' }, String(i + 1)),
         cellP(xs[left][i], w === 0),
         cellP(xs[1 - left][i], w === 1),
-        h('td', { class: 'ipl-why' }, w == null ? 'Shared' : teamTag(w === 0 ? tl : tr), h('small', {}, ` ${r.note}`)));
+        h('td', { class: 'ipl-why' }, w == null ? 'Shared' : teamTag(w === 0 ? tl : tr), h('small', {}, ` ${note}`)));
     }))));
 }
 
@@ -821,7 +856,7 @@ function changeBox(el, s, ctx) {
         bench.map((p) => h('option', { value: String(p), selected: st.in === p }, `${PLAYERS[p].n} (${ROLE_SHORT[PLAYERS[p].r]})`))))),
     h('p', { class: 'hint' }, st.out >= 0 && st.in >= 0 && !legal
       ? 'That change would break the rules (at most 4 overseas, at least 1 keeper).'
-      : `As it stands: ${TEAMS[s.mine[seat]].id} would win ${now.won[seat]}, ${s.duo ? ctx.names[1 - seat] : TEAMS[s.mine[1]].id} ${now.won[1 - seat]} (if they don’t change).`),
+      : `${st.out >= 0 && st.in >= 0 ? 'With this change' : 'As it stands'}: ${TEAMS[s.mine[seat]].id} would win ${now.won[seat]}, ${TEAMS[s.mine[1 - seat]].id} ${now.won[1 - seat]} (if they don’t change).`),
     h('div', { class: 'ipl-act' },
       h('button', { class: 'btn primary', 'data-k': 'make', disabled: !(st.out >= 0 && st.in >= 0 && legal), onclick: () => ctx.send({ t: 'swap', out: st.out, in: st.in }) }, 'Make this change'),
       h('button', { class: 'btn', 'data-k': 'keep', onclick: () => ctx.send({ t: 'swap', out: -1 }) }, 'Keep my XI')));
