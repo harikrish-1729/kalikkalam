@@ -1,4 +1,4 @@
-import { h } from '../../ui.js';
+import { h, svg } from '../../ui.js';
 import { PLAYERS, STATS_SOURCE } from './players.js';
 import {
   TEAMS, SETS, ROLE_NAME, SQUAD, QUOTA, XI_OVERSEAS, SERIES_WINS, CLOCK_MS, SKIP_N, AWAY_AFTER,
@@ -750,12 +750,127 @@ function teamPicker(s, ctx, mode) {
 
 const xiKey = (s) => `${s.resets}:${s.series.no}`;
 
-function xiLine(s, p, i, extra) {
+function xiLine(s, p, i, extra, lead = null) {
   const P = PLAYERS[p];
   return h('li', { class: 'ipl-xirow' },
+    lead,
     h('span', { class: 'ipl-pos' }, String(i + 1)),
     h('span', { class: 'ipl-n' }, pname(s, p), ' ', star(s, P), flag(P), h('small', {}, ` ${ROLE_SHORT[P.r]} · ${statLine(P, rulesOf(s))}`)),
     extra);
+}
+
+// ---------- dragging players in the XI builder ----------
+// Pointer events, so it works with a mouse, a finger or a pen; the ↑ ↓ ✕ and Add buttons stay for keyboards.
+const gripIcon = () => svg('svg', { viewBox: '0 0 10 16', width: 10, height: 16, 'aria-hidden': 'true', focusable: 'false' },
+  [3, 8, 13].map((y) => [svg('circle', { cx: 2.5, cy: y, r: 1.5, fill: 'currentColor' }), svg('circle', { cx: 7.5, cy: y, r: 1.5, fill: 'currentColor' })]));
+
+const inRect = (r, x, y, pad = 0) => x >= r.left - pad && x <= r.right + pad && y >= r.top - pad && y <= r.bottom + pad;
+
+/** Where a dragged player would land: put in at a place in the XI, swapped for someone, or dropped to the bench. */
+function dropTarget(box, from, list, x, y) {
+  const listEl = box.querySelector('.ipl-xilist');
+  const rows = [...box.querySelectorAll('.ipl-xilist > li')];
+  const bench = box.querySelector('.ipl-bench');
+  if (from.kind === 'xi' && bench && inRect(bench.getBoundingClientRect(), x, y)) return { kind: 'out' };
+  if (!listEl || !inRect(listEl.getBoundingClientRect(), x, y, 28)) return null;
+  if (from.kind === 'bench' && list.length >= 11) {
+    let j = rows.findIndex((r) => y < r.getBoundingClientRect().bottom);
+    if (j < 0) j = rows.length - 1;
+    return { kind: 'swap', j };
+  }
+  let j = rows.findIndex((r) => { const q = r.getBoundingClientRect(); return y < q.top + q.height / 2; });
+  if (j < 0) j = rows.length;
+  if (from.kind === 'xi' && (j === from.i || j === from.i + 1)) return null; // no move
+  return { kind: 'put', j };
+}
+
+function markTarget(box, t) {
+  for (const x of box.querySelectorAll('.drop-before, .drop-after, .drop-on, .drop-out')) x.classList.remove('drop-before', 'drop-after', 'drop-on', 'drop-out');
+  if (!t) return;
+  const rows = box.querySelectorAll('.ipl-xilist > li');
+  if (t.kind === 'out') box.querySelector('.ipl-bench')?.classList.add('drop-out');
+  else if (t.kind === 'swap') rows[t.j]?.classList.add('drop-on');
+  else if (t.j < rows.length) rows[t.j].classList.add('drop-before');
+  else rows[rows.length - 1]?.classList.add('drop-after');
+}
+
+/** Make the change a drop asks for; returns a note to show if it can't be made. */
+function applyDrop(list, from, t) {
+  const os = (xs) => xs.filter((p) => typeOf(p) === 'os').length;
+  const tooMany = `That would make ${XI_OVERSEAS + 1} overseas players: take one out first.`;
+  if (t.kind === 'out') { list.splice(from.i, 1); return null; }
+  if (from.kind === 'xi') {
+    const [p] = list.splice(from.i, 1);
+    list.splice(t.j > from.i ? t.j - 1 : t.j, 0, p);
+    return null;
+  }
+  if (t.kind === 'swap') {
+    const next = list.slice();
+    next[t.j] = from.p;
+    if (os(next) > XI_OVERSEAS) return tooMany;
+    list[t.j] = from.p;
+    return null;
+  }
+  if (list.length >= 11) return 'Your XI is full: drop the player onto someone to swap them.';
+  if (typeOf(from.p) === 'os' && os(list) >= XI_OVERSEAS) return tooMany;
+  list.splice(t.j, 0, from.p);
+  return null;
+}
+
+function dragStart(e, el, from) {
+  if (e.pointerType === 'mouse' && e.button !== 0) return;
+  const st = el.__xi;
+  const handle = e.currentTarget;
+  const row = handle.closest('li');
+  const box = handle.closest('.ipl-xi');
+  if (!st || !row || !box) return;
+  e.preventDefault();
+  const r = row.getBoundingClientRect();
+  const ghost = row.cloneNode(true);
+  ghost.classList.add('ipl-ghost');
+  ghost.setAttribute('aria-hidden', 'true');
+  for (const b of ghost.querySelectorAll('button')) b.tabIndex = -1;
+  Object.assign(ghost.style, { left: `${r.left}px`, top: `${r.top}px`, width: `${r.width}px` });
+  box.append(ghost);
+  row.classList.add('ipl-dragging');
+  box.classList.add('ipl-busy');
+  const d = { x0: e.clientX, y0: e.clientY, x: e.clientX, y: e.clientY, t: null, raf: 0, done: false };
+  try { handle.setPointerCapture(e.pointerId); } catch {}
+  const update = () => {
+    ghost.style.transform = `translate(${d.x - d.x0}px, ${d.y - d.y0}px)`;
+    d.t = dropTarget(box, from, st.list, d.x, d.y);
+    markTarget(box, d.t);
+  };
+  // Near the top or bottom of the screen the page scrolls, so a long list can be dragged on a phone.
+  const edge = () => {
+    if (d.done) return;
+    const m = 56;
+    const dy = d.y < m ? -Math.ceil((m - d.y) / 4) : d.y > innerHeight - m ? Math.ceil((d.y - innerHeight + m) / 4) : 0;
+    if (dy) { scrollBy(0, dy); update(); }
+    d.raf = requestAnimationFrame(edge);
+  };
+  d.raf = requestAnimationFrame(edge);
+  const finish = (commit) => {
+    if (d.done) return;
+    d.done = true;
+    cancelAnimationFrame(d.raf);
+    for (const [k, f] of handlers) handle.removeEventListener(k, f);
+    ghost.remove();
+    row.classList.remove('ipl-dragging');
+    box.classList.remove('ipl-busy');
+    markTarget(box, null);
+    if (commit && d.t) {
+      st.note = applyDrop(st.list, from, d.t);
+      draw(el);
+    }
+  };
+  const handlers = [
+    ['pointermove', (ev) => { d.x = ev.clientX; d.y = ev.clientY; update(); }],
+    ['pointerup', (ev) => { d.x = ev.clientX; d.y = ev.clientY; update(); finish(true); }],
+    ['pointercancel', () => finish(false)],
+    ['lostpointercapture', () => finish(false)],
+  ];
+  for (const [k, f] of handlers) handle.addEventListener(k, f);
 }
 
 function xiBuilder(el, s, ctx) {
@@ -765,7 +880,8 @@ function xiBuilder(el, s, ctx) {
   const st = el.__xi;
   const list = st.list;
   const redraw = () => draw(el);
-  const move = (i, d) => { const j = i + d; if (j < 0 || j >= list.length) return; [list[i], list[j]] = [list[j], list[i]]; redraw(); };
+  const move = (i, d) => { const j = i + d; if (j < 0 || j >= list.length) return; [list[i], list[j]] = [list[j], list[i]]; st.note = null; redraw(); };
+  const grip = (from) => h('span', { class: 'ipl-grip', 'aria-hidden': 'true', title: 'Drag to move', onpointerdown: (e) => dragStart(e, el, from) }, gripIcon());
   const os = list.filter((p) => typeOf(p) === 'os').length;
   const keeper = list.some(isKeeper);
   const bench = squad.filter((p) => !list.includes(p));
@@ -773,16 +889,19 @@ function xiBuilder(el, s, ctx) {
   return h('div', { class: 'ipl-xi' },
     h('h3', {}, `Match ${s.series.no}: your playing XI`),
     h('p', { class: 'hint' }, 'Batting order 1–11. Positions 1–7 are judged on batting and 8–11 on bowling, unless both players there share a role. We’ve suggested an XI: change it as you like.'),
+    h('p', { class: 'hint' }, 'Drag a player by the dots to move him up or down. Drag someone from the bench onto a player to swap them, or drag a player to the bench to take him out. The ↑ ↓ ✕ and Add buttons do the same.'),
     h('p', { class: 'ipl-checks' },
       h('span', { class: list.length === 11 ? 'ok' : 'no' }, `${list.length}/11 players`), ' · ',
       h('span', { class: os <= XI_OVERSEAS ? 'ok' : 'no' }, `${os}/${XI_OVERSEAS} overseas`), ' · ',
       h('span', { class: keeper ? 'ok' : 'no' }, keeper ? 'keeper ✓' : 'needs a keeper')),
+    st.note ? h('p', { class: 'ipl-note', role: 'status' }, st.note) : null,
     h('ol', { class: 'ipl-xilist' }, list.map((p, i) => xiLine(s, p, i, h('span', { class: 'ipl-xibtns' },
       h('button', { class: 'btn small', 'aria-label': `Move ${PLAYERS[p].n} up`, disabled: i === 0, onclick: () => move(i, -1) }, '↑'),
       h('button', { class: 'btn small', 'aria-label': `Move ${PLAYERS[p].n} down`, disabled: i === list.length - 1, onclick: () => move(i, 1) }, '↓'),
-      h('button', { class: 'btn small', 'data-k': `drop${i}`, 'aria-label': `Drop ${PLAYERS[p].n}`, onclick: () => { list.splice(i, 1); redraw(); } }, '✕'))))),
+      h('button', { class: 'btn small', 'data-k': `drop${i}`, 'aria-label': `Drop ${PLAYERS[p].n}`, onclick: () => { list.splice(i, 1); st.note = null; redraw(); } }, '✕')), grip({ kind: 'xi', i })))),
     bench.length ? h('div', { class: 'ipl-bench' }, h('h4', {}, 'Bench'),
       h('ul', {}, bench.map((p, bi) => h('li', { class: 'ipl-xirow' },
+        grip({ kind: 'bench', p }),
         h('span', { class: 'ipl-n' }, pname(s, p), ' ', star(s, PLAYERS[p]), flag(PLAYERS[p]), h('small', {}, ` ${ROLE_SHORT[PLAYERS[p].r]} · ${statLine(PLAYERS[p], rulesOf(s))}`)),
         h('button', {
           class: 'btn small',
@@ -790,7 +909,7 @@ function xiBuilder(el, s, ctx) {
           'aria-label': `Add ${PLAYERS[p].n}`,
           disabled: list.length >= 11 || (typeOf(p) === 'os' && os >= XI_OVERSEAS),
           title: typeOf(p) === 'os' && os >= XI_OVERSEAS ? `You already have ${XI_OVERSEAS} overseas players` : null,
-          onclick: () => { list.push(p); redraw(); },
+          onclick: () => { list.push(p); st.note = null; redraw(); },
         }, 'Add'))))) : null,
     h('button', { class: 'btn primary', 'data-k': 'lock', disabled: !ok, onclick: () => ctx.send({ t: 'xi', x: hideXI(list) }) }, 'Lock in my XI'));
 }

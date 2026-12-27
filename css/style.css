@@ -836,6 +836,18 @@ dialog.ipl-pdlg .row { display: flex; justify-content: flex-end; margin-top: 10p
 .ipl-pos { width: 1.6em; text-align: right; font-weight: 700; font-variant-numeric: tabular-nums; }
 .ipl-xibtns { display: flex; gap: 4px; }
 .ipl-xibtns .btn { padding: 3px 8px; min-width: 2.2em; }
+/* Dragging players: a grip on each row; the row being dragged floats under the pointer. */
+.ipl-grip { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 34px; margin: -4px 0; border-radius: 6px; color: var(--muted); cursor: grab; touch-action: none; user-select: none; -webkit-user-select: none; }
+.ipl-grip:hover { color: var(--ink); background: var(--hover); }
+.ipl-busy, .ipl-busy * { cursor: grabbing !important; user-select: none; -webkit-user-select: none; }
+.ipl-dragging { opacity: .35; }
+.ipl-ghost { position: fixed; z-index: 1000; margin: 0; padding: 4px 8px; list-style: none; pointer-events: none; background: var(--paper); border: 1px solid var(--line); border-radius: 10px; box-shadow: 0 12px 28px -10px rgba(0, 0, 0, .45); opacity: .95; }
+.ipl-xilist > li.drop-before { box-shadow: inset 0 3px 0 var(--gold-d); }
+.ipl-xilist > li.drop-after { box-shadow: inset 0 -3px 0 var(--gold-d); }
+.ipl-xilist > li.drop-on { background: var(--hilite); outline: 2px dashed var(--gold-d); outline-offset: -2px; border-radius: 6px; }
+.ipl-bench.drop-out { outline: 2px dashed var(--gold-d); outline-offset: 4px; border-radius: 8px; background: var(--hover); }
+.ipl-note { margin: 0; padding: 6px 10px; border-radius: 8px; background: var(--note-bg); color: var(--ink); font-weight: 600; }
+@media (pointer: coarse) { .ipl-grip { width: 36px; height: 40px; } }
 .ipl-score { font-size: 1.15rem; display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
 .ipl-toss { margin: 0; font-weight: 600; }
 .ipl-match td.won { font-weight: 700; background: var(--p0-soft); }
