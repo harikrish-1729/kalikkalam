@@ -767,6 +767,20 @@ dialog.linkbox .row { justify-content: flex-end; margin-top: 12px; }
 .ipl-speed { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding-top: 8px; border-top: 1px dashed var(--line); }
 .ipl-speed .btn.on { border-color: var(--gold); box-shadow: 0 0 0 2px var(--gold-2); }
 .ipl-star { color: var(--gold-d); margin-right: 2px; }
+.ipl-left { border: 1px solid var(--line); border-radius: var(--r); padding: 8px 12px; background: var(--paper); }
+.ipl-left > summary { cursor: pointer; font-weight: 700; padding: 4px 0; }
+.ipl-left .hint { margin: 4px 0 8px; }
+.ipl-filters { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; }
+.ipl-filters .btn.on { border-color: var(--gold); box-shadow: 0 0 0 2px var(--gold-2); }
+.ipl-lefttable { width: 100%; border-collapse: collapse; font-size: .9rem; }
+.ipl-lefttable th, .ipl-lefttable td { padding: 5px 8px; border-bottom: 1px solid var(--line); text-align: left; vertical-align: top; }
+.ipl-lefttable th { font-size: .8rem; white-space: nowrap; }
+.ipl-lefttable abbr { text-decoration: none; }
+.ipl-lefttable td.num { white-space: nowrap; font-variant-numeric: tabular-nums; }
+.ipl-lefttable .ipl-status { font-size: .8rem; color: var(--muted, inherit); }
+/* width 0 + min-width 100%: the table scrolls inside its box instead of widening the page */
+.ipl-left .ipl-tablewrap { max-height: 420px; overflow: auto; width: 0; min-width: 100%; }
+.ipl-lefttable th { position: sticky; top: 0; background: var(--paper); z-index: 1; }
 .ipl-pname {
   background: none; border: 0; padding: 0; margin: 0; font: inherit; color: inherit; text-align: left; cursor: pointer;
   text-decoration: underline dotted; text-decoration-thickness: 1px; text-underline-offset: 3px;

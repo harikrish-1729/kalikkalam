@@ -652,9 +652,53 @@ function auctionView(el, s, ctx) {
       : null,
     h('div', { class: 'ipl-stage' }, card, bidBox(s, ctx, f)),
     controls,
+    leftOver(el, s),
     h('div', { class: 'ipl-cols' },
       teamsTable(s, ctx),
       h('div', {}, me ? squadList(s, s.mine[seat], 'Your squad') : null, recentList(s))));
+}
+
+const ROLE_FILTERS = [['all', 'All'], ['BAT', 'Batters'], ['WK', 'Keepers'], ['AR', 'All-rounders'], ['BOWL', 'Bowlers']];
+
+/** Everyone not yet bought, with their main numbers: by set, then name, so it never gives away the order they come up in. */
+function leftOver(el, s) {
+  const lot = s.lot;
+  const st = el.__left || (el.__left = { role: 'all' });
+  const later = new Set(s.round === 1 ? s.order.slice(s.li + 1) : s.queue.slice(s.li + 1));
+  const left = PLAYERS.map((P, p) => p).filter((p) => s.own[p] < 0 && (!lot || p !== lot.p));
+  const count = (r) => (r === 'all' ? left.length : left.filter((p) => PLAYERS[p].r === r).length);
+  const shown = left
+    .filter((p) => st.role === 'all' || PLAYERS[p].r === st.role)
+    .sort((a, b) => setOf(a) - setOf(b) || PLAYERS[a].n.localeCompare(PLAYERS[b].n));
+  const status = (p) => (later.has(p)
+    ? (s.round === 1 ? 'To come' : 'Back at ₹20 L')
+    : s.round === 1 ? 'Unsold: back at the end for ₹20 L' : 'Unsold');
+  const bat = (P) => (batOK(P) ? `${f1(P.sr)} · ${f1(P.avg)} · ${P.hs}` : '–');
+  const bowl = (P) => (bowlOK(P) ? `${P.ec.toFixed(2)} · ${P.w}` : '–');
+  return h('details', { class: 'ipl-left', 'data-k': 'left' },
+    h('summary', {}, 'Players left ', h('small', {}, `(${left.length})`)),
+    h('p', { class: 'hint' }, 'Everyone not bought yet, by set. Tap a name for all their numbers.'),
+    h('div', { class: 'ipl-filters', role: 'group', 'aria-label': 'Show' }, ROLE_FILTERS.map(([r, label]) => h('button', {
+      type: 'button', class: 'btn small' + (st.role === r ? ' on' : ''), 'aria-pressed': String(st.role === r), 'data-k': `left-${r}`,
+      onclick: () => { st.role = r; draw(el); },
+    }, `${label} (${count(r)})`))),
+    shown.length
+      ? h('div', { class: 'ipl-tablewrap' }, h('table', { class: 'ipl-lefttable' },
+        h('thead', {}, h('tr', {},
+          h('th', { scope: 'col' }, 'Player'), h('th', { scope: 'col' }, 'Set'),
+          h('th', { scope: 'col' }, h('abbr', { title: 'Strike rate · batting average · highest score' }, 'Bat: SR · avg · best')),
+          h('th', { scope: 'col' }, h('abbr', { title: 'Economy · wickets' }, 'Bowl: econ · wkts')),
+          h('th', { scope: 'col' }, 'Status'))),
+        h('tbody', {}, shown.map((p) => {
+          const P = PLAYERS[p];
+          return h('tr', {},
+            h('td', {}, pname(s, p), ' ', flag(P), h('small', {}, ` ${ROLE_SHORT[P.r]}`)),
+            h('td', {}, SETS[setOf(p)].k === 'E' ? 'Uncapped' : SETS[setOf(p)].name.replace('Set ', '')),
+            h('td', { class: 'num' }, bat(P)),
+            h('td', { class: 'num' }, bowl(P)),
+            h('td', { class: 'ipl-status' }, status(p)));
+        }))))
+      : h('p', { class: 'hint' }, 'Nobody left in this group.'));
 }
 
 function allSquads(s, open = false) {
@@ -856,9 +900,10 @@ function draw(el) {
     }, 'Start over') : null,
     h('span', { class: 'hint' }, ` ${s.resets ? `Started over ${s.resets === 1 ? 'once' : `${s.resets} times`}. ` : ''}${STATS_SOURCE}`));
   const focus = focusOf(el);
-  const opened = new Set([...el.querySelectorAll('details[open] > summary')].map((x) => x.textContent));
+  const keyOf = (d) => d.getAttribute('data-k') || d.querySelector('summary')?.textContent;
+  const opened = new Set([...el.querySelectorAll('details[open]')].map(keyOf));
   el.replaceChildren(h('div', { class: 'ipl' }, body, foot));
-  for (const d of el.querySelectorAll('details')) if (opened.has(d.querySelector('summary')?.textContent)) d.open = true;
+  for (const d of el.querySelectorAll('details')) if (opened.has(keyOf(d))) d.open = true;
   refocus(el, focus);
   schedule(el);
   tick(el);
