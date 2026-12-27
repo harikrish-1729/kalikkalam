@@ -69,6 +69,10 @@ export const STRENGTH = PLAYERS.map((P) => {
 });
 export const BAT_SCORE = PLAYERS.map((P) => (batOK(P) ? clamp((P.avg - 15) / 30) * 0.6 + clamp((P.sr - 115) / 55) * 0.4 : 0));
 export const BOWL_SCORE = PLAYERS.map((P) => (bowlOK(P) ? clamp((36 - P.ba) / 16) * 0.6 + clamp((26 - P.bs) / 12) * 0.4 : 0));
+// The same for the version 2 rules (see rulesAt): strike rate counts most for batting, economy for bowling.
+const BAT_V1 = BAT_SCORE, BOWL_V1 = BOWL_SCORE;
+const BAT_SCORE2 = PLAYERS.map((P) => (batOK(P) ? clamp((P.sr - 115) / 55) * 0.5 + clamp((P.avg - 15) / 30) * 0.4 + clamp((P.hs - 40) / 80) * 0.1 : 0));
+const BOWL_SCORE2 = PLAYERS.map((P) => (bowlOK(P) ? clamp((9.5 - P.ec) / 2.5) * 0.4 + clamp((26 - P.bs) / 12) * 0.3 + clamp((36 - P.ba) / 16) * 0.3 : 0));
 const RATING = PLAYERS.map((P, i) => 0.55 * STRENGTH[i] + 0.45 * FAME[P.s]);
 const BY_RATING = PLAYERS.map((P, i) => i).sort((a, b) => RATING[b] - RATING[a] || a - b);
 
@@ -632,16 +636,136 @@ function judgeAll(A, B) {
   return { w, how: 'all', note: `${pts[0]}–${pts[1]} on batting average and strike rate, bowling average and strike rate` };
 }
 
-/** Who wins position `pos` (0–10): the role rule if both play the same role, else batting for 1–7 and bowling for 8–11. */
-export function judge(a, b, pos) {
-  const A = PLAYERS[a], B = PLAYERS[b];
-  if (A.r === B.r) {
-    if (A.r === 'BAT') return judgeBat(A, B);
-    if (A.r === 'BOWL') return judgeBowl(A, B);
-    if (A.r === 'WK') return judgeKeep(A, B);
-    return judgeAll(A, B);
+// ---------- version 2 of the rules ----------
+// A series keeps the rules it started with. Version 2 began at RULES_V2_AT; a series that started before then (by the
+// time on the move that started it) keeps version 1, so a game already under way reads the same after an update.
+export const RULES_V2_AT = Date.UTC(2026, 11, 27, 9, 20); // just after these rules went live
+export const rulesAt = (at) => (at > 1.5e12 && at < RULES_V2_AT ? 1 : 2);
+
+const f2 = (x) => (x == null ? '–' : (Math.round(x * 100) / 100).toFixed(2));
+const tallyOf = (results) => {
+  const pts = [0, 0];
+  for (const w of results) if (w != null) pts[w]++;
+  return pts;
+};
+const winnerOf = (pts) => (pts[0] === pts[1] ? null : pts[0] > pts[1] ? 0 : 1);
+// "Almost the same": differences this small don't count.
+const NEAR = { sr: 3, avg: 1.5, ec: 0.15, bs: 1, ba: 1, ct: 0.03 };
+// The big-match edge: a Marquee player's numbers count as 4% better, a Set A player's 2% better (a higher strike rate,
+// a lower economy, and so on). Enough to win a close call, not enough to beat a clearly better player.
+export const EDGE = { M: 1.04, A: 1.02 };
+const edgeOf = (P, on) => (on && EDGE[P.s]) || 1;
+const up = (k, x) => (x == null ? null : x * k); // higher is better
+const dn = (k, x) => (x == null ? null : x / k); // lower is better
+
+/** Batting: strike rate and average; if they come out even (close, or one each), the higher highest score. */
+function judgeBat2(A, B, on = true) {
+  const kA = edgeOf(A, on), kB = edgeOf(B, on);
+  const okA = batOK(A), okB = batOK(B);
+  if (!okA || !okB) {
+    if (!okA && !okB) return { w: null, how: 'bat', note: 'Neither has enough IPL batting' };
+    return { w: okA ? 0 : 1, how: 'bat', note: `${okA ? B.n : A.n} hasn’t batted enough in the IPL` };
   }
-  return pos < 7 ? judgeBat(A, B) : judgeBowl(A, B);
+  const sr = cmp(up(kA, A.sr), up(kB, B.sr), NEAR.sr, true);
+  const avg = cmp(up(kA, A.avg), up(kB, B.avg), NEAR.avg, true);
+  const nums = `strike rate ${f1(A.sr)} v ${f1(B.sr)}, average ${f1(A.avg)} v ${f1(B.avg)}`;
+  const w = winnerOf(tallyOf([sr, avg]));
+  if (w != null) return { w, how: 'bat', note: `Strike rate ${f1(A.sr)} v ${f1(B.sr)}, average ${f1(A.avg)} v ${f1(B.avg)}` };
+  const hs = cmp(up(kA, A.hs), up(kB, B.hs), 0, true);
+  const why = sr == null && avg == null ? 'Strike rate and average close' : 'One each on strike rate and average';
+  if (hs != null) return { w: hs, how: 'bat', note: `${why} (${nums}); highest score ${A.hs} v ${B.hs}` };
+  return { w: null, how: 'bat', note: `Level: ${nums}, highest score ${A.hs} v ${B.hs}` };
+}
+
+/** Bowling: economy, strike rate and average (lower is better); better on more of the three wins, else economy. */
+function judgeBowl2(A, B, on = true) {
+  const kA = edgeOf(A, on), kB = edgeOf(B, on);
+  const okA = bowlOK(A), okB = bowlOK(B);
+  if (!okA || !okB) {
+    if (!okA && !okB) return { w: null, how: 'bowl', note: 'Neither has 10 IPL wickets' };
+    return { w: okA ? 0 : 1, how: 'bowl', note: `${okA ? B.n : A.n} has fewer than 10 IPL wickets` };
+  }
+  const pts = tallyOf([
+    cmp(dn(kA, A.ec), dn(kB, B.ec), NEAR.ec, false),
+    cmp(dn(kA, A.bs), dn(kB, B.bs), NEAR.bs, false),
+    cmp(dn(kA, A.ba), dn(kB, B.ba), NEAR.ba, false),
+  ]);
+  const nums = `economy ${f2(A.ec)} v ${f2(B.ec)}, strike rate ${f1(A.bs)} v ${f1(B.bs)}, average ${f1(A.ba)} v ${f1(B.ba)}`;
+  const w = winnerOf(pts);
+  if (w != null) return { w, how: 'bowl', note: `${Math.max(...pts)}–${Math.min(...pts)}: ${nums}` };
+  const ec = cmp(dn(kA, A.ec), dn(kB, B.ec), 0, false);
+  if (ec != null) return { w: ec, how: 'bowl', note: `Even, so economy decides: ${nums}` };
+  return { w: null, how: 'bowl', note: `Level: ${nums}` };
+}
+
+/** Two keepers: catches a match, batting strike rate and batting average; most wins, else the higher highest score. */
+function judgeKeep2(A, B, on = true) {
+  const kA = edgeOf(A, on), kB = edgeOf(B, on);
+  const ca = catchRate(A), cb = catchRate(B);
+  const okA = batOK(A), okB = batOK(B);
+  const pts = tallyOf([
+    cmp(up(kA, ca), up(kB, cb), NEAR.ct, true),
+    cmp(okA ? up(kA, A.sr) : null, okB ? up(kB, B.sr) : null, NEAR.sr, true),
+    cmp(okA ? up(kA, A.avg) : null, okB ? up(kB, B.avg) : null, NEAR.avg, true),
+  ]);
+  const nums = `catches ${ca.toFixed(2)} v ${cb.toFixed(2)} a match, strike rate ${f1(okA ? A.sr : null)} v ${f1(okB ? B.sr : null)}, average ${f1(okA ? A.avg : null)} v ${f1(okB ? B.avg : null)}`;
+  const w = winnerOf(pts);
+  if (w != null) return { w, how: 'keep', note: `${Math.max(...pts)}–${Math.min(...pts)}: ${nums}` };
+  const hs = cmp(okA ? up(kA, A.hs) : null, okB ? up(kB, B.hs) : null, 0, true);
+  if (hs != null) return { w: hs, how: 'keep', note: `Even (${nums}); highest score ${A.hs} v ${B.hs}` };
+  return { w: null, how: 'keep', note: `Level: ${nums}` };
+}
+
+/** Two all-rounders: a batting contest and a bowling contest. Win both (or one, with the other level) to win; one each
+ * goes to whoever is better on more of the five numbers (strike rate, average; economy, bowling strike rate, average). */
+function judgeAll2(A, B, on = true) {
+  const kA = edgeOf(A, on), kB = edgeOf(B, on);
+  const bat = judgeBat2(A, B, on), bowl = judgeBowl2(A, B, on);
+  const ba = batOK(A), bb = batOK(B), wa = bowlOK(A), wb = bowlOK(B);
+  const nums = `batting: strike rate ${f1(ba ? A.sr : null)} v ${f1(bb ? B.sr : null)}, average ${f1(ba ? A.avg : null)} v ${f1(bb ? B.avg : null)}; `
+    + `bowling: economy ${f2(wa ? A.ec : null)} v ${f2(wb ? B.ec : null)}, strike rate ${f1(wa ? A.bs : null)} v ${f1(wb ? B.bs : null)}, average ${f1(wa ? A.ba : null)} v ${f1(wb ? B.ba : null)}`;
+  if (bat.w != null && bat.w === bowl.w) return { w: bat.w, how: 'all', note: `Better batting and bowling (${nums})` };
+  if (bat.w == null && bowl.w == null) return { w: null, how: 'all', note: `Level on batting and bowling (${nums})` };
+  if (bat.w == null || bowl.w == null) {
+    return { w: bat.w == null ? bowl.w : bat.w, how: 'all', note: `${bat.w == null ? 'Better bowling, batting level' : 'Better batting, bowling level'} (${nums})` };
+  }
+  const pts = tallyOf([
+    cmp(ba ? up(kA, A.sr) : null, bb ? up(kB, B.sr) : null, NEAR.sr, true),
+    cmp(ba ? up(kA, A.avg) : null, bb ? up(kB, B.avg) : null, NEAR.avg, true),
+    cmp(wa ? dn(kA, A.ec) : null, wb ? dn(kB, B.ec) : null, NEAR.ec, false),
+    cmp(wa ? dn(kA, A.bs) : null, wb ? dn(kB, B.bs) : null, NEAR.bs, false),
+    cmp(wa ? dn(kA, A.ba) : null, wb ? dn(kB, B.ba) : null, NEAR.ba, false),
+  ]);
+  const w = winnerOf(pts);
+  const split = `Batting to ${bat.w === 0 ? A.n : B.n}, bowling to ${bowl.w === 0 ? A.n : B.n}`;
+  return { w, how: 'all', note: `${split}; ${w == null ? 'level' : `${Math.max(...pts)}–${Math.min(...pts)}`} on the five numbers (${nums})` };
+}
+
+/** A version 2 contest with the big-match edge; says so when the edge changed the outcome. */
+function withEdge(fn, A, B) {
+  const r = fn(A, B, true);
+  const kA = edgeOf(A, true), kB = edgeOf(B, true);
+  if (kA === kB) return r;
+  const plain = fn(A, B, false);
+  if (plain.w === r.w) return r;
+  const star = kA > kB ? A : B;
+  return { ...r, edge: true, note: `${r.note} · ${star.n}’s big-match edge (${star.s === 'M' ? 'Marquee' : 'Set A'}) makes the difference` };
+}
+
+/** Who wins position `pos` (0–10): the role rule if both play the same role, else batting for 1–7 and bowling for 8–11.
+ * `v` is the version of the rules the series plays under. */
+export function judge(a, b, pos, v = 2) {
+  const A = PLAYERS[a], B = PLAYERS[b];
+  const [bat, bowl, keep, all] = v === 1
+    ? [judgeBat, judgeBowl, judgeKeep, judgeAll]
+    : [judgeBat2, judgeBowl2, judgeKeep2, judgeAll2].map((fn) => (X, Y) => withEdge(fn, X, Y));
+  if (A.r === B.r) {
+    if (A.r === 'BAT') return bat(A, B);
+    if (A.r === 'BOWL') return bowl(A, B);
+    if (A.r === 'WK') return keep(A, B);
+    return all(A, B);
+  }
+  return pos < 7 ? bat(A, B) : bowl(A, B);
 }
 
 /** Is this a playing XI the rules allow, from this squad? */
@@ -659,11 +783,18 @@ export function superOver(xi) {
 }
 
 /** Play a match: position against position. */
-export function playMatch(xa, xb, toss) {
-  const rows = xa.map((a, i) => ({ a, b: xb[i], ...judge(a, xb[i], i) }));
+export function playMatch(xa, xb, toss, v = 2) {
+  const rows = xa.map((a, i) => ({ a, b: xb[i], ...judge(a, xb[i], i, v) }));
   const won = [0, 1].map((w) => rows.filter((r) => r.w === w).length);
   let winner = won[0] === won[1] ? null : won[0] > won[1] ? 0 : 1;
   let so = null;
+  if (winner == null && v !== 1) {
+    // Level on positions: the side with more Marquee and Set A players wins; if that's level too, more Marquee players.
+    const stars = [xa, xb].map((xi) => xi.filter((p) => EDGE[PLAYERS[p].s]).length);
+    const marquee = [xa, xb].map((xi) => xi.filter((p) => PLAYERS[p].s === 'M').length);
+    const by = stars[0] !== stars[1] ? stars : marquee[0] !== marquee[1] ? marquee : null;
+    if (by) return { rows, won, winner: by[0] > by[1] ? 0 : 1, so: null, stars, marquee, starsBy: by === stars ? 'stars' : 'marquee' };
+  }
   if (winner == null) {
     so = [superOver(xa), superOver(xb)];
     winner = Math.abs(so[0] - so[1]) < 0.005 ? toss : so[0] > so[1] ? 0 : 1;
@@ -672,7 +803,8 @@ export function playMatch(xa, xb, toss) {
 }
 
 /** The computer's playing XI: a keeper, its best batters for 1–7 and best bowlers for 8–11, at most 4 from overseas. */
-export function bestXI(squad, avoid = []) {
+export function bestXI(squad, avoid = [], v = 2) {
+  const BAT_SCORE = v === 1 ? BAT_V1 : BAT_SCORE2, BOWL_SCORE = v === 1 ? BOWL_V1 : BOWL_SCORE2;
   const pool = squad.filter((p) => !avoid.includes(p));
   const os = (xi) => xi.filter((p) => typeOf(p) === 'os').length;
   const can = (xi, p) => !xi.includes(p) && (typeOf(p) !== 'os' || os(xi) < XI_OVERSEAS);
@@ -694,10 +826,10 @@ export function bestXI(squad, avoid = []) {
 /** The computer's XI for the next match, worked out against the XI it last faced. It looks at its best XI, that XI
  * without each of its players in turn, and with neighbours in the order swapped; usually it takes the one that does
  * best, but now and then one of the next best, so it can't be read. */
-export function counterXI(squad, theirs, seed, no) {
-  const base = bestXI(squad);
+export function counterXI(squad, theirs, seed, no, v = 2) {
+  const base = bestXI(squad, [], v);
   const tries = [base];
-  for (const p of base) tries.push(bestXI(squad, [p]));
+  for (const p of base) tries.push(bestXI(squad, [p], v));
   for (let i = 0; i < 10; i++) {
     const xi = base.slice();
     [xi[i], xi[i + 1]] = [xi[i + 1], xi[i]];
@@ -709,7 +841,7 @@ export function counterXI(squad, theirs, seed, no) {
     const key = xi.join('.');
     if (seen.has(key) || !okXI(squad, xi)) return;
     seen.add(key);
-    const r = playMatch(theirs, xi, 1);
+    const r = playMatch(theirs, xi, 1, v);
     scored.push({ xi, v: r.won[1] - r.won[0], tie: chance(seed, 97, no, i) });
   });
   scored.sort((a, b) => b.v - a.v || b.tie - a.tie);
@@ -718,9 +850,9 @@ export function counterXI(squad, theirs, seed, no) {
 }
 
 /** The one change after seeing the other XI that wins the most positions (no change if none helps). */
-export function bestChange(squad, mine, theirs, toss, mySide) {
+export function bestChange(squad, mine, theirs, toss, mySide, v = 2) {
   const score = (xi) => {
-    const r = mySide === 0 ? playMatch(xi, theirs, toss) : playMatch(theirs, xi, toss);
+    const r = mySide === 0 ? playMatch(xi, theirs, toss, v) : playMatch(theirs, xi, toss, v);
     return r.won[mySide] - r.won[1 - mySide];
   };
   let best = { out: -1, in: -1, v: score(mine) };

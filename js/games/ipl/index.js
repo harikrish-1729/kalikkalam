@@ -4,7 +4,7 @@ import {
   TEAMS, SETS, ROLE_NAME, SQUAD, QUOTA, XI_OVERSEAS, SERIES_WINS, CLOCK_MS, SKIP_N, AWAY_AFTER,
   typeOf, isKeeper, setOf, increment, money, catchRate, batOK, bowlOK,
   newAuction, settle, auctionMove, mustChoose, canBuy, chance, skipping, buzz,
-  okXI, playMatch, bestXI, bestChange, counterXI, judge,
+  okXI, playMatch, bestXI, bestChange, counterXI, judge, rulesAt, EDGE,
 } from './engine.js';
 
 // IPL Auction: ten franchises bid for 200 real players (the computer runs the teams nobody plays),
@@ -27,9 +27,12 @@ function showXI(x) {
 const sideOf = (s, seat) => s.mine[seat];
 const squadOf = (s, t) => s.teams[t].squad;
 
-function startSeries(s) {
+// The version of the match rules a series plays under (see rulesAt in engine.js): set when it starts, kept to the end.
+const rulesOf = (s) => (s.series && s.series.v) || 2;
+
+function startSeries(s, at) {
   s.phase = 'series';
-  s.series = { wins: [0, 0], no: 0, history: [], g: null };
+  s.series = { wins: [0, 0], no: 0, history: [], g: null, v: rulesAt(at) };
   newMatch(s);
 }
 
@@ -41,13 +44,13 @@ function newMatch(s) {
   if (!s.duo) {
     // The computer learns: after the first match it picks its XI against the one you last played.
     const squad = squadOf(s, s.mine[1]);
-    se.g.xi[1] = before && before.final ? counterXI(squad, before.final[0], s.seed, se.no) : bestXI(squad);
+    se.g.xi[1] = before && before.final ? counterXI(squad, before.final[0], s.seed, se.no, se.v) : bestXI(squad, [], se.v);
   }
 }
 
-function afterAuction(s) {
+function afterAuction(s, at) {
   if (s.phase !== 'done') return;
-  if (s.duo) startSeries(s);
+  if (s.duo) startSeries(s, at);
   else s.phase = 'rival';
 }
 
@@ -61,10 +64,10 @@ function finishMatch(s) {
     return xi;
   });
   g.final = final;
-  g.res = playMatch(final[0], final[1], g.toss);
+  g.res = playMatch(final[0], final[1], g.toss, se.v);
   g.phase = 'result';
   se.wins[g.res.winner]++;
-  se.history.push({ no: se.no, won: g.res.won, winner: g.res.winner, so: !!g.res.so });
+  se.history.push({ no: se.no, won: g.res.won, winner: g.res.winner, so: !!g.res.so, ...(g.res.starsBy ? { stars: true } : {}) });
   s.ev++;
   s.log.push({ n: s.ev, kind: 'match', winner: g.res.winner });
   if (s.log.length > 12) s.log.shift();
@@ -85,7 +88,7 @@ function seriesMove(s, m, seat) {
       g.phase = 'change';
       if (!s.duo) {
         // The computer usually makes the change that helps it most, but a third of the time it keeps faith with its XI.
-        const c = chance(s.seed, 94, s.series.no) < 0.35 ? { out: -1, in: -1 } : bestChange(squadOf(s, s.mine[1]), g.xi[1], g.xi[0], g.toss, 1);
+        const c = chance(s.seed, 94, s.series.no) < 0.35 ? { out: -1, in: -1 } : bestChange(squadOf(s, s.mine[1]), g.xi[1], g.xi[0], g.toss, 1, se.v);
         g.ch[1] = { out: c.out, in: c.in };
       }
     }
@@ -152,8 +155,11 @@ export default {
     `Bid, pass, or set "bid up to" a price and the bidding is done for you. "Skip ${SKIP_N} players" passes on the next ${SKIP_N}, and "Auto-bid" lets the computer bid for your team, which finishes the auction fast. With a friend, you have ${CLOCK_MS / 1000} seconds to choose; if your time runs out ${AWAY_AFTER === 2 ? 'twice' : `${AWAY_AFTER} times`} in a row, the computer bids for you until you’re back.`,
     'Then a best-of-5 series between your two teams. Both pick a playing XI in batting order 1 to 11 (at most 4 overseas, at least 1 keeper), kept secret until the toss.',
     'At the toss both XIs are shown, and each side may change one player, still in secret. On your own, the computer studies the XI you played last time and picks its next XI to beat it, so keep it guessing.',
-    'Position 1 plays position 1, and so on. Two batters: batting average, then strike rate. Two bowlers: bowling average, then bowling strike rate. Two keepers: catches a match, then batting average. Two all-rounders: whoever is better on more of batting average, batting strike rate, bowling average and bowling strike rate. Different roles: batting for positions 1–7, bowling for 8–11.',
-    'If the first numbers are too close to call (averages within 1), the second decides. The side that wins more of the 11 positions wins the match; level means a Super Over, won by the side whose three best strike rates are higher.',
+    'Position 1 plays position 1, and so on. Two batters: strike rate and batting average; if they come out even (both almost the same, or one each), the higher highest score wins. Two bowlers: economy, bowling strike rate and bowling average; better on more of the three wins, and if even, the better economy.',
+    'Two keepers: catches a match, batting strike rate and batting average; better on more of the three wins, and if even, the higher highest score. Two all-rounders: a batting contest and a bowling contest, as above; win both, or one with the other level. One each goes to whoever is better on more of the five numbers. Different roles: batting for positions 1–7, bowling for 8–11.',
+    '“Almost the same” means within 3 for strike rate, 1.5 for batting average, 0.15 for economy, 1 for bowling strike rate and average, and 0.03 catches a match.',
+    'Big-match edge: Marquee players’ numbers count as 4% better and Set A players’ as 2% better (★ in the XI), enough to win a close call but not to beat a clearly better player.',
+    'The side that wins more of the 11 positions wins the match. If that’s level, the side with more Marquee and Set A players in its XI wins, then the one with more Marquee players; if still level, a Super Over, won by the side whose three best strike rates are higher.',
     'All numbers are real IPL career stats (2008–2026). Batting counts after 10 innings and 100 runs, bowling after 10 wickets. "Start over" begins a fresh auction at any time.',
   ],
 
@@ -186,13 +192,13 @@ export default {
     if (s.phase === 'auction') {
       const r = auctionMove(s, m, by);
       if (!r) return null;
-      afterAuction(s);
+      afterAuction(s, at);
       return s;
     }
     if (s.phase === 'rival') {
       if (m.t !== 'rival' || by !== 0 || !Number.isInteger(m.i) || !TEAMS[m.i] || m.i === s.mine[0]) return null;
       s.mine[1] = m.i;
-      startSeries(s);
+      startSeries(s, at);
       return s;
     }
     if (s.phase === 'series') return seriesMove(s, m, by);
@@ -289,7 +295,7 @@ export default {
       if (g.phase === 'pick') return g.xi[seat] ? `Waiting for ${other} to pick their XI…` : `Match ${s.series.no}: pick your playing XI.`;
       if (g.phase === 'change') return g.ch[seat] ? `Waiting for ${other} to make their change…` : `${TEAMS[s.mine[g.toss]].id} won the toss. Both XIs are out: make one change, or keep yours.`;
       const r = g.res;
-      return `${TEAMS[s.mine[r.winner]].id} won match ${s.series.no}${r.so ? ' in a Super Over' : `, ${Math.max(...r.won)}–${Math.min(...r.won)}`}.`;
+      return `${TEAMS[s.mine[r.winner]].id} won match ${s.series.no}${r.so ? ' in a Super Over' : r.starsBy ? ' on star players' : `, ${Math.max(...r.won)}–${Math.min(...r.won)}`}.`;
     }
     return null;
   },
@@ -305,14 +311,24 @@ export default {
 // ---------- drawing ----------
 
 const flag = (P) => (P.c === 'IND' ? null : h('span', { class: 'ipl-c', title: 'Overseas' }, P.c));
+// Marquee and Set A players get the big-match edge in matches played under the current rules.
+const star = (s, P) => (rulesOf(s) !== 1 && EDGE[P.s]
+  ? h('span', { class: 'ipl-star', title: P.s === 'M' ? 'Marquee: big-match edge' : 'Set A: big-match edge', 'aria-label': P.s === 'M' ? 'Marquee' : 'Set A' }, '★')
+  : null);
 const teamTag = (t, extra = '') => h('span', { class: 'ipl-team' + extra },
   h('i', { class: 'ipl-sw', style: { background: TEAMS[t].color }, 'aria-hidden': 'true' }), TEAMS[t].id);
 const f1 = (x) => (x == null ? '–' : (Math.round(x * 10) / 10).toFixed(1));
 
-function statLine(P) {
+/** The numbers a player is judged on, in a line (`v`: the rules version). */
+function statLine(P, v = 2) {
   const bits = [];
-  if (batOK(P)) bits.push(`avg ${f1(P.avg)}, SR ${f1(P.sr)}`);
-  if (bowlOK(P)) bits.push(`${P.w} wkts at ${f1(P.ba)}`);
+  if (v === 1) {
+    if (batOK(P)) bits.push(`avg ${f1(P.avg)}, SR ${f1(P.sr)}`);
+    if (bowlOK(P)) bits.push(`${P.w} wkts at ${f1(P.ba)}`);
+  } else {
+    if (batOK(P)) bits.push(`SR ${f1(P.sr)}, avg ${f1(P.avg)}, best ${P.hs}`);
+    if (bowlOK(P)) bits.push(`econ ${P.ec.toFixed(2)}, bowl SR ${f1(P.bs)}, bowl avg ${f1(P.ba)}`);
+  }
   if (P.r === 'WK') bits.push(`${catchRate(P).toFixed(2)} catches a match`);
   return bits.join(' · ') || `${P.m} matches`;
 }
@@ -332,9 +348,32 @@ function playerCard(p) {
     h('div', { class: 'ipl-stats' },
       cell('Matches', P.m), cell('Runs', P.runs), cell('Average', f1(P.avg)), cell('Strike rate', f1(P.sr)),
       cell('50s / 100s', `${P.f} / ${P.h}`), cell('Best', P.hs),
-      cell('Wickets', P.w), cell('Bowl avg', f1(P.ba)), cell('Bowl SR', f1(P.bs)), cell('Economy', f1(P.ec)),
+      cell('Wickets', P.w), cell('Bowl avg', f1(P.ba)), cell('Bowl SR', f1(P.bs)), cell('Economy', P.ec == null ? '–' : P.ec.toFixed(2)),
       cell('Catches', P.ct), P.r === 'WK' ? cell('Stumpings', P.st) : cell('Best bowling', P.bb || '–')));
 }
+
+/** A player's full IPL numbers in a popup, with who bought them. */
+function showPlayer(s, p) {
+  const P = PLAYERS[p];
+  const t = s.own ? s.own[p] : -1;
+  const i = t >= 0 ? s.teams[t].squad.indexOf(p) : -1;
+  const owner = t >= 0 && i >= 0
+    ? h('p', { class: 'ipl-owner' }, teamTag(t), ` ${TEAMS[t].name} · ${s.teams[t].paid[i] != null ? money(s.teams[t].paid[i]) : ''}`)
+    : h('p', { class: 'ipl-owner hint' }, s.phase === 'auction' ? 'Not sold yet.' : 'Not in a squad.');
+  const close = h('button', { class: 'btn primary', type: 'button', onclick: () => box.close() }, 'Close');
+  const box = h('dialog', { class: 'ipl-pdlg', 'aria-label': `${P.n}: IPL career numbers` },
+    playerCard(p), owner,
+    h('p', { class: 'hint' }, `Judged on: ${statLine(P, rulesOf(s))}${rulesOf(s) !== 1 && EDGE[P.s] ? ` · big-match edge (${P.s === 'M' ? 'Marquee, 4%' : 'Set A, 2%'})` : ''}.`),
+    h('div', { class: 'row' }, close));
+  box.addEventListener('close', () => box.remove());
+  box.addEventListener('click', (e) => { if (e.target === box) box.close(); }); // a tap outside the box closes it
+  document.body.append(box);
+  box.showModal();
+  close.focus();
+}
+
+/** A player's name: tap it to see their numbers. */
+const pname = (s, p) => h('button', { type: 'button', class: 'ipl-pname', 'aria-haspopup': 'dialog', title: 'See their IPL numbers', onclick: () => showPlayer(s, p) }, PLAYERS[p].n);
 
 function teamsTable(s, ctx) {
   const who = (t) => {
@@ -371,7 +410,7 @@ function squadList(s, t, title) {
     rows.length
       ? h('ul', {}, rows.map(({ p, paid }) => {
         const P = PLAYERS[p];
-        return h('li', {}, h('span', { class: 'ipl-r' }, ROLE_SHORT[P.r]), h('span', { class: 'ipl-n' }, P.n, ' ', flag(P)), h('span', { class: 'ipl-p' }, money(paid)));
+        return h('li', {}, h('span', { class: 'ipl-r' }, ROLE_SHORT[P.r]), h('span', { class: 'ipl-n' }, pname(s, p), ' ', flag(P)), h('span', { class: 'ipl-p' }, money(paid)));
       }))
       : h('p', { class: 'hint' }, 'No players yet.'));
 }
@@ -383,8 +422,8 @@ function recentList(s) {
   return h('div', { class: 'ipl-recent' },
     h('h4', {}, 'Latest'),
     h('ul', {}, s.recent.slice().reverse().map((r) => h('li', {},
-      r.t < 0 ? [h('span', { class: 'ipl-tag unsold' }, 'Unsold'), ' ', PLAYERS[r.p].n]
-        : [h('span', { class: 'ipl-tag' }, r.how === 'allotted' ? 'Allotted' : 'Sold'), ' ', PLAYERS[r.p].n, ' to ', teamTag(r.t), ' for ', h('b', {}, money(r.price))],
+      r.t < 0 ? [h('span', { class: 'ipl-tag unsold' }, 'Unsold'), ' ', pname(s, r.p)]
+        : [h('span', { class: 'ipl-tag' }, r.how === 'allotted' ? 'Allotted' : 'Sold'), ' ', pname(s, r.p), ' to ', teamTag(r.t), ' for ', h('b', {}, money(r.price))],
       r.tag ? [' ', h('span', { class: `ipl-tag hot ${r.tag}` }, TAG_WORD[r.tag])] : null))));
 }
 
@@ -639,18 +678,18 @@ function teamPicker(s, ctx, mode) {
 
 const xiKey = (s) => `${s.resets}:${s.series.no}`;
 
-function xiLine(p, i, extra) {
+function xiLine(s, p, i, extra) {
   const P = PLAYERS[p];
   return h('li', { class: 'ipl-xirow' },
     h('span', { class: 'ipl-pos' }, String(i + 1)),
-    h('span', { class: 'ipl-n' }, P.n, ' ', flag(P), h('small', {}, ` ${ROLE_SHORT[P.r]} · ${statLine(P)}`)),
+    h('span', { class: 'ipl-n' }, pname(s, p), ' ', star(s, P), flag(P), h('small', {}, ` ${ROLE_SHORT[P.r]} · ${statLine(P, rulesOf(s))}`)),
     extra);
 }
 
 function xiBuilder(el, s, ctx) {
   const seat = ctx.seat;
   const squad = squadOf(s, s.mine[seat]);
-  if (!el.__xi || el.__xi.key !== xiKey(s)) el.__xi = { key: xiKey(s), list: bestXI(squad) };
+  if (!el.__xi || el.__xi.key !== xiKey(s)) el.__xi = { key: xiKey(s), list: bestXI(squad, [], rulesOf(s)) };
   const st = el.__xi;
   const list = st.list;
   const redraw = () => draw(el);
@@ -666,13 +705,13 @@ function xiBuilder(el, s, ctx) {
       h('span', { class: list.length === 11 ? 'ok' : 'no' }, `${list.length}/11 players`), ' · ',
       h('span', { class: os <= XI_OVERSEAS ? 'ok' : 'no' }, `${os}/${XI_OVERSEAS} overseas`), ' · ',
       h('span', { class: keeper ? 'ok' : 'no' }, keeper ? 'keeper ✓' : 'needs a keeper')),
-    h('ol', { class: 'ipl-xilist' }, list.map((p, i) => xiLine(p, i, h('span', { class: 'ipl-xibtns' },
+    h('ol', { class: 'ipl-xilist' }, list.map((p, i) => xiLine(s, p, i, h('span', { class: 'ipl-xibtns' },
       h('button', { class: 'btn small', 'aria-label': `Move ${PLAYERS[p].n} up`, disabled: i === 0, onclick: () => move(i, -1) }, '↑'),
       h('button', { class: 'btn small', 'aria-label': `Move ${PLAYERS[p].n} down`, disabled: i === list.length - 1, onclick: () => move(i, 1) }, '↓'),
       h('button', { class: 'btn small', 'data-k': `drop${i}`, 'aria-label': `Drop ${PLAYERS[p].n}`, onclick: () => { list.splice(i, 1); redraw(); } }, '✕'))))),
     bench.length ? h('div', { class: 'ipl-bench' }, h('h4', {}, 'Bench'),
       h('ul', {}, bench.map((p, bi) => h('li', { class: 'ipl-xirow' },
-        h('span', { class: 'ipl-n' }, PLAYERS[p].n, ' ', flag(PLAYERS[p]), h('small', {}, ` ${ROLE_SHORT[PLAYERS[p].r]} · ${statLine(PLAYERS[p])}`)),
+        h('span', { class: 'ipl-n' }, pname(s, p), ' ', star(s, PLAYERS[p]), flag(PLAYERS[p]), h('small', {}, ` ${ROLE_SHORT[PLAYERS[p].r]} · ${statLine(PLAYERS[p], rulesOf(s))}`)),
         h('button', {
           class: 'btn small',
           'data-k': `add${bi}`,
@@ -696,9 +735,9 @@ function matchTable(s, xa, xb, rows, seat) {
       h('th', { scope: 'col' }, teamTag(tr)),
       h('th', { scope: 'col' }, 'Who wins it'))),
     h('tbody', {}, xs[left].map((a, i) => {
-      const r = rows ? rows[i] : judge(xa[i], xb[i], i);
+      const r = rows ? rows[i] : judge(xa[i], xb[i], i, rulesOf(s));
       const w = r.w == null ? null : (r.w === left ? 0 : 1);
-      const cellP = (p, won) => h('td', { class: won ? 'won' : '' }, PLAYERS[p].n, ' ', flag(PLAYERS[p]), h('small', {}, ` ${ROLE_SHORT[PLAYERS[p].r]}`));
+      const cellP = (p, won) => h('td', { class: won ? 'won' : '' }, pname(s, p), ' ', star(s, PLAYERS[p]), flag(PLAYERS[p]), h('small', {}, ` ${ROLE_SHORT[PLAYERS[p].r]}`));
       return h('tr', {},
         h('th', { scope: 'row' }, String(i + 1)),
         cellP(xs[left][i], w === 0),
@@ -708,8 +747,7 @@ function matchTable(s, xa, xb, rows, seat) {
 }
 
 function tally(s, xa, xb, toss) {
-  const r = playMatch(xa, xb, toss);
-  return r;
+  return playMatch(xa, xb, toss, rulesOf(s));
 }
 
 function changeBox(el, s, ctx) {
@@ -771,14 +809,16 @@ function seriesView(el, s, ctx) {
       parts.push(h('p', { class: 'hint' }, `Changes: ${ch.join(' · ')}.`));
       parts.push(h('h4', {}, `Match ${se.no}: ${TEAMS[s.mine[r.winner]].name} win${r.so ? ' the Super Over' : ''}`),
         h('p', { class: 'ipl-result' }, `${TEAMS[ta].id} ${r.won[0]} positions, ${TEAMS[tb].id} ${r.won[1]}, ${11 - r.won[0] - r.won[1]} shared.`,
-          r.so ? ` Super Over: best three strike rates ${f1(r.so[0])} v ${f1(r.so[1])}.` : ''),
+          r.so ? ` Super Over: best three strike rates ${f1(r.so[0])} v ${f1(r.so[1])}.` : '',
+          r.starsBy === 'stars' ? ` Level, so the side with more Marquee and Set A players (★) wins: ${TEAMS[ta].id} ${r.stars[0]}, ${TEAMS[tb].id} ${r.stars[1]}.` : '',
+          r.starsBy === 'marquee' ? ` Level, and level on Marquee and Set A players (${r.stars[0]} each), so more Marquee players wins: ${TEAMS[ta].id} ${r.marquee[0]}, ${TEAMS[tb].id} ${r.marquee[1]}.` : ''),
         matchTable(s, g.final[0], g.final[1], r.rows, seat));
       if (s.phase === 'series' && me) parts.push(h('button', { class: 'btn primary', onclick: () => ctx.send({ t: 'next' }) }, `Next: match ${se.no + 1}`));
     }
   }
   if (se.history.length) {
     parts.push(h('div', { class: 'ipl-hist' }, h('h4', {}, 'Series so far'),
-      h('ul', {}, se.history.map((x) => h('li', {}, `Match ${x.no}: ${TEAMS[s.mine[x.winner]].id} won ${x.so ? 'a Super Over' : `${Math.max(...x.won)}–${Math.min(...x.won)}`}`)))));
+      h('ul', {}, se.history.map((x) => h('li', {}, `Match ${x.no}: ${TEAMS[s.mine[x.winner]].id} won ${x.so ? 'a Super Over' : x.stars ? `on star players (${x.won[0]}–${x.won[1]} on positions)` : `${Math.max(...x.won)}–${Math.min(...x.won)}`}`)))));
   }
   parts.push(h('div', { class: 'ipl-cols' }, squadList(s, ta), squadList(s, tb)), allSquads(s));
   return h('div', {}, parts);
@@ -816,7 +856,9 @@ function draw(el) {
     }, 'Start over') : null,
     h('span', { class: 'hint' }, ` ${s.resets ? `Started over ${s.resets === 1 ? 'once' : `${s.resets} times`}. ` : ''}${STATS_SOURCE}`));
   const focus = focusOf(el);
+  const opened = new Set([...el.querySelectorAll('details[open] > summary')].map((x) => x.textContent));
   el.replaceChildren(h('div', { class: 'ipl' }, body, foot));
+  for (const d of el.querySelectorAll('details')) if (opened.has(d.querySelector('summary')?.textContent)) d.open = true;
   refocus(el, focus);
   schedule(el);
   tick(el);

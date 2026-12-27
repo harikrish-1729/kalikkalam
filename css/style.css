@@ -766,6 +766,22 @@ dialog.linkbox .row { justify-content: flex-end; margin-top: 12px; }
 .ipl-act { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 .ipl-speed { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding-top: 8px; border-top: 1px dashed var(--line); }
 .ipl-speed .btn.on { border-color: var(--gold); box-shadow: 0 0 0 2px var(--gold-2); }
+.ipl-star { color: var(--gold-d); margin-right: 2px; }
+.ipl-pname {
+  background: none; border: 0; padding: 0; margin: 0; font: inherit; color: inherit; text-align: left; cursor: pointer;
+  text-decoration: underline dotted; text-decoration-thickness: 1px; text-underline-offset: 3px;
+}
+.ipl-pname:hover { text-decoration-style: solid; }
+.ipl-pname:focus-visible { outline: 2px solid var(--gold-d); outline-offset: 2px; border-radius: 3px; }
+dialog.ipl-pdlg {
+  width: min(560px, 94vw); padding: 14px; border: 1px solid var(--line); border-radius: var(--r);
+  background: var(--paper); color: var(--ink); box-shadow: 0 30px 60px -24px rgba(0, 0, 0, .55);
+}
+dialog.ipl-pdlg::backdrop { background: rgba(10, 8, 20, .45); }
+dialog.ipl-pdlg .ipl-card { box-shadow: none; }
+dialog.ipl-pdlg .ipl-owner { margin: 10px 2px 4px; font-weight: 600; }
+dialog.ipl-pdlg .hint { margin: 4px 2px; }
+dialog.ipl-pdlg .row { display: flex; justify-content: flex-end; margin-top: 10px; }
 .ipl-clock, .ipl-clock2 { font-weight: 700; font-variant-numeric: tabular-nums; }
 .ipl-wait { font-weight: 400; }
 .ipl-away { margin: 0; padding: 8px 12px; border-radius: var(--r); border: 1px solid var(--gold); background: var(--paper); background: color-mix(in srgb, var(--gold) 15%, var(--paper)); }
